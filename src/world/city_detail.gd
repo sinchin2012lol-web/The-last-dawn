@@ -38,6 +38,8 @@ static func box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot:
 	mesh.material_override = mat
 	mesh.position = pos
 	mesh.rotation = rot
+	if size.x * size.y * size.z < 0.2:
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mesh)
 	return mesh
 
@@ -52,6 +54,8 @@ static func cyl(parent: Node3D, pos: Vector3, radius: float, height: float, mat:
 	mesh.mesh = c
 	mesh.material_override = mat
 	mesh.position = pos
+	if radius * radius * height * 3.0 < 0.2:
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mesh)
 	return mesh
 

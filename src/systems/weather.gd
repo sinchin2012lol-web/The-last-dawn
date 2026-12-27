@@ -7,6 +7,7 @@ var rain: GPUParticles3D
 var snow: GPUParticles3D
 
 var _timer := 150.0
+var _hidden_indoors := false
 var _rng := RandomNumberGenerator.new()
 var _thunder := 12.0
 
@@ -70,6 +71,7 @@ func _process(delta: float) -> void:
 			rain.global_position = player.global_position + Vector3(0, 16, 0)
 		if snow != null:
 			snow.global_position = player.global_position + Vector3(0, 12, 0)
+		_update_shelter()
 
 	_timer -= delta
 	if _timer <= 0.0:
@@ -84,6 +86,23 @@ func _process(delta: float) -> void:
 			GameState.add_stat("morale", -0.5)
 
 
+## Под крышей и в подвале осадков быть не должно: капли не проходят сквозь бетон.
+func _update_shelter() -> void:
+	var sheltered := player.indoors or player.global_position.y < -0.4
+	if sheltered == _hidden_indoors:
+		return
+	_hidden_indoors = sheltered
+	_apply_emitting()
+
+
+func _apply_emitting() -> void:
+	var sky_rain := GameState.weather == "rain" or GameState.weather == "storm"
+	if rain != null:
+		rain.emitting = sky_rain and not _hidden_indoors
+	if snow != null:
+		snow.emitting = GameState.weather == "snow" and not _hidden_indoors
+
+
 func _pick_weather() -> void:
 	var options := ["clear", "clear", "rain", "fog", "storm", "snow", "ash"]
 	var chosen := String(options[_rng.randi() % options.size()])
@@ -94,10 +113,7 @@ func _pick_weather() -> void:
 
 func _set_weather(new_weather: String, announce: bool) -> void:
 	GameState.weather = new_weather
-	if rain != null:
-		rain.emitting = new_weather == "rain" or new_weather == "storm"
-	if snow != null:
-		snow.emitting = new_weather == "snow"
+	_apply_emitting()
 	if not announce:
 		return
 	match new_weather:

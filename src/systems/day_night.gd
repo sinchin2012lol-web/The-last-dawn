@@ -57,7 +57,13 @@ func update() -> void:
 	env.adjustment_contrast = lerpf(1.2, 1.12, daylight)
 	env.adjustment_saturation = lerpf(0.74, 1.0, daylight)
 	env.adjustment_brightness = lerpf(1.06, 1.0, daylight)
-	env.volumetric_fog_density = lerpf(0.02, 0.008, daylight)
+	match GameState.graphics_quality:
+		0:
+			env.volumetric_fog_density = 0.0
+		1:
+			env.volumetric_fog_density = lerpf(0.012, 0.005, daylight)
+		_:
+			env.volumetric_fog_density = lerpf(0.02, 0.008, daylight)
 
 	if sky != null:
 		var night_top := Color(0.015, 0.02, 0.045)
