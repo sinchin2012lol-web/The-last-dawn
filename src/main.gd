@@ -686,8 +686,11 @@ func _run_smoke_test() -> void:
 		get_tree().get_nodes_in_group("trees").size(),
 		get_tree().get_nodes_in_group("street_lamps").size(),
 		textures_found, texture_names.size()])
-	print("SMOKE: поверхности: квартира=%s, перекрёсток=%s" % [
-		world.surface_at(Vector3(150.0, 0.0, 140.0)), world.surface_at(Vector3(0.0, 0.0, 0.0))])
+	var road_x := float(WorldBuilder.STREETS_X[3]["x"])
+	print("SMOKE: поверхности: квартира=%s, улица=%s, двор=%s" % [
+		world.surface_at(Vector3(150.0, 0.0, 140.0)),
+		world.surface_at(Vector3(road_x, 0.0, 0.0)),
+		world.surface_at(Vector3(700.0, 0.0, 700.0))])
 	print("SMOKE: звуки: шаги=%s дыхание=%s, фонарь в руке=%s" % [
 		str(SFX.SOUNDS.has("step_wood_1") and SFX.SOUNDS.has("step_water_1")),
 		str(SFX.SOUNDS.has("breath_calm") and SFX.SOUNDS.has("breath_cold")),
