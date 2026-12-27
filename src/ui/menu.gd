@@ -182,7 +182,7 @@ func _left_column() -> Control:
 	_status_line.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	column.add_child(_status_line)
 
-	var version := UITheme.label("версия 0.4.0 · Godot 4.4 · офлайн", 12, Color(0.5, 0.48, 0.44))
+	var version := UITheme.label("версия 0.4.1 · Godot 4.4 · офлайн", 12, Color(0.5, 0.48, 0.44))
 	version.add_theme_constant_override("outline_size", 4)
 	version.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	column.add_child(version)
@@ -579,7 +579,7 @@ func _open_about() -> void:
 		+ "Город — стилизованная Бутурлиновка: площадь Воли со Спасо-Преображенским собором "
 		+ "и РДК «Октябрь», улицы Ленина, Красная, Дорожная, переулок 9 Января с «Арбатом», "
 		+ "райбольница, рынок, ЛВЗ, элеватор, парк «Графский» и река Осередь.\n\n"
-		+ "Версия 0.4.0. Движок Godot 4.4. Игра работает офлайн.",
+		+ "Версия 0.4.1. Движок Godot 4.4. Игра работает офлайн.",
 		15, UITheme.TEXT)
 	text.custom_minimum_size = Vector2(600, 0)
 	box.add_child(text)

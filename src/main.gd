@@ -44,7 +44,7 @@ func _ready() -> void:
 	_connect_signals()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_write_startup_log()
-	print("«Последний рассвет» 0.4.0 — главное меню готово")
+	print("«Последний рассвет» 0.4.1 — главное меню готово")
 	if _smoke_requested():
 		smoke_mode = true
 		call_deferred("_run_smoke_test")
