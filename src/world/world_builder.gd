@@ -214,7 +214,7 @@ func _build_streets() -> void:
 			if absf(cz) > 460.0:
 				continue
 			for arm in [-1.0, 1.0]:
-				var edge := cz + arm * (ROAD_W * 0.5 + 4.2)
+				var edge: float = cz + float(arm) * (ROAD_W * 0.5 + 4.2)
 				for k in range(4):
 					CityDetail.box(road, Vector3(ROAD_W, 0.02, 0.42), Vector3(cx, 0.112, edge + arm * float(k) * 0.92), paint)
 				CityDetail.box(road, Vector3(ROAD_W * 0.5 - 0.4, 0.02, 0.3),
@@ -286,19 +286,19 @@ func _build_streets() -> void:
 		var side := 1.0 if spot.x > 0.0 else -1.0
 		CityDetail.billboard(road, Vector3(spot.x + side * (ROAD_W * 0.5 + 7.0), 0.3, spot.y), -PI * 0.5 * side, rng)
 	for i in range(14):
-		var street := STREETS_X[rng.randi() % STREETS_X.size()]
+		var street: Dictionary = STREETS_X[rng.randi() % STREETS_X.size()]
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		CityDetail.sign_post(road, Vector3(float(street["x"]) + side * (ROAD_W * 0.5 + 2.0), 0.3, rng.randf_range(-420.0, 420.0)),
 			PI * 0.5 if side > 0.0 else -PI * 0.5)
 
 	# бурьян и листва у поребриков
 	for i in range(70):
-		var street2 := STREETS_X[rng.randi() % STREETS_X.size()]
+		var street2: Dictionary = STREETS_X[rng.randi() % STREETS_X.size()]
 		var side2 := 1.0 if rng.randf() < 0.5 else -1.0
 		var wp := Vector3(float(street2["x"]) + side2 * (ROAD_W * 0.5 + rng.randf_range(0.6, 3.2)), 0.2, rng.randf_range(-440.0, 440.0))
 		CityDetail.weeds(road, wp, rng)
 	for i in range(30):
-		var street3 := STREETS_Z[rng.randi() % STREETS_Z.size()]
+		var street3: Dictionary = STREETS_Z[rng.randi() % STREETS_Z.size()]
 		var side3 := 1.0 if rng.randf() < 0.5 else -1.0
 		CityDetail.leaf_pile(road, Vector3(rng.randf_range(-440.0, 440.0), 0.18, float(street3["z"]) + side3 * (ROAD_W * 0.5 + rng.randf_range(1.0, 3.2))), rng)
 
