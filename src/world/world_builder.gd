@@ -59,6 +59,8 @@ var home_point := Vector3(100, 0, 160)
 
 var _index := 0
 var _detail := "normal"
+var _floor_rects: Array = []
+var _surface_rects: Array = []
 
 
 # =====================================================================
@@ -75,6 +77,8 @@ func build(value: int) -> void:
 	shelter_sites.clear()
 	safe_zones.clear()
 	_index = 0
+	_floor_rects.clear()
+	_surface_rects.clear()
 
 	_build_ground()
 	_build_river()
@@ -149,6 +153,7 @@ func _build_river() -> void:
 	for i in range(6):
 		_deco_box(Vector3(3.0, 1.4, 3.0), Vector3(-700.0 + i * 260.0, -0.6, -860.0), embankment)
 	_landmark("Река Осередь", Vector3(-300, 1.0, -860), "river")
+	_surface_rects.append({"rect": Rect2(-HALF * 1.1, -915.0, HALF * 2.2, 110.0), "kind": "water"})
 
 
 func _build_streets() -> void:
@@ -171,6 +176,61 @@ func _build_streets() -> void:
 		_deco_box(Vector3(0.25, 0.02, 2.4), Vector3(-300, 0.11, i * 40.0), paint)
 		_deco_box(Vector3(2.4, 0.02, 0.25), Vector3(i * 40.0, 0.11, 100), paint)
 
+	# поребрики, фонари, люки, трещины и лужи
+	var curb := TextureLib.concrete(1)
+	for street in STREETS_X:
+		var sx := float(street["x"])
+		_surface_rects.append({"rect": Rect2(sx - ROAD_W * 0.5 - SIDEWALK, -HALF, ROAD_W + SIDEWALK * 2.0, HALF * 2.0), "kind": "stone"})
+		for side in [-1.0, 1.0]:
+			_deco_box(Vector3(0.24, 0.4, HALF * 2.0), Vector3(sx + side * (ROAD_W * 0.5 + 0.12), 0.2, 0.0), curb)
+		for i in range(5):
+			var cz := rng.randf_range(-430.0, 430.0)
+			CityDetail.road_crack(self, Vector3(sx + rng.randf_range(-5.0, 5.0), 0.0, cz), rng)
+		for i in range(3):
+			CityDetail.pothole(self, Vector3(sx + rng.randf_range(-5.0, 5.0), 0.0, rng.randf_range(-430.0, 430.0)), rng)
+		if rng.randf() < 0.7:
+			CityDetail.manhole(self, Vector3(sx + rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-380.0, 380.0)))
+	for street in STREETS_Z:
+		var sz := float(street["z"])
+		_surface_rects.append({"rect": Rect2(-HALF, sz - ROAD_W * 0.5 - SIDEWALK, HALF * 2.0, ROAD_W + SIDEWALK * 2.0), "kind": "stone"})
+		for side in [-1.0, 1.0]:
+			_deco_box(Vector3(HALF * 2.0, 0.4, 0.24), Vector3(0.0, 0.2, sz + side * (ROAD_W * 0.5 + 0.12)), curb)
+		for i in range(5):
+			CityDetail.road_crack(self, Vector3(rng.randf_range(-430.0, 430.0), 0.0, sz + rng.randf_range(-5.0, 5.0)), rng)
+		for i in range(3):
+			CityDetail.pothole(self, Vector3(rng.randf_range(-430.0, 430.0), 0.0, sz + rng.randf_range(-5.0, 5.0)), rng)
+		if rng.randf() < 0.7:
+			CityDetail.manhole(self, Vector3(rng.randf_range(-380.0, 380.0), 0.0, sz + rng.randf_range(-4.0, 4.0)))
+
+	# фонари вдоль улиц: работают не все
+	var lamp_index := 0
+	for street in STREETS_X:
+		if absf(float(street["x"])) > 460.0:
+			continue
+		var lx := float(street["x"])
+		var lz := -300.0
+		while lz < 380.0:
+			var side := 1.0 if lamp_index % 2 == 0 else -1.0
+			var mode := FlickerLamp.Mode.STEADY
+			if rng.randf() < 0.24:
+				mode = FlickerLamp.Mode.DEAD
+			CityDetail.street_lamp(self, Vector3(lx + side * (ROAD_W * 0.5 + 2.0), 0.0, lz), 0.0 if side < 0.0 else PI, mode)
+			lamp_index += 1
+			lz += rng.randf_range(85.0, 135.0)
+	for street in STREETS_Z:
+		if absf(float(street["z"])) > 460.0:
+			continue
+		var wz := float(street["z"])
+		var wx := -340.0
+		while wx < 400.0:
+			var side := 1.0 if lamp_index % 2 == 0 else -1.0
+			var mode := FlickerLamp.Mode.STEADY
+			if rng.randf() < 0.24:
+				mode = FlickerLamp.Mode.DEAD
+			CityDetail.street_lamp(self, Vector3(wx, 0.0, wz + side * (ROAD_W * 0.5 + 2.0)), -PI * 0.5 if side < 0.0 else PI * 0.5, mode)
+			lamp_index += 1
+			wx += rng.randf_range(95.0, 145.0)
+
 
 func _build_outskirts() -> void:
 	# поля и лес по краям карты
@@ -180,6 +240,10 @@ func _build_outskirts() -> void:
 		Vector3(800, 0, -400), Vector3(-820, 0, -400), Vector3(0, 0, 840),
 	]:
 		_deco_box(Vector3(160, 0.1, 160), Vector3(spot.x, 0.02, spot.z), field)
+		for i in range(7):
+			_make_tree(spot + Vector3(rng.randf_range(-72, 72), 0, rng.randf_range(-72, 72)))
+		for i in range(5):
+			_make_bush(spot + Vector3(rng.randf_range(-70, 70), 0, rng.randf_range(-70, 70)))
 
 
 func _build_borders() -> void:
@@ -255,10 +319,28 @@ func _fill_block(center: Vector3) -> void:
 			_fill_center(center)
 		_:
 			_fill_residential(center)
-	if rng.randf() < 0.3:
+	for i in range(rng.randi_range(2, 4)):
 		_make_tree(center + Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60)))
-	if rng.randf() < 0.25:
+	for i in range(rng.randi_range(2, 5)):
+		_make_bush(center + Vector3(rng.randf_range(-58, 58), 0, rng.randf_range(-58, 58)))
+	if rng.randf() < 0.6:
 		_make_bench(center + Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(-50, 50)))
+	if zone == "residential" or zone == "center":
+		if rng.randf() < 0.55:
+			CityDetail.playground(self, center + Vector3(rng.randf_range(-26, 26), 0, rng.randf_range(-26, 26)), rng.randf_range(0.0, TAU), rng)
+		if rng.randf() < 0.5:
+			CityDetail.laundry(self, center + Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30)), rng.randf_range(0.0, TAU), rng)
+		if rng.randf() < 0.6:
+			CityDetail.trash_bin(self, center + Vector3(rng.randf_range(-40, 40), 0, rng.randf_range(-40, 40)), rng)
+		if rng.randf() < 0.35:
+			CityDetail.shed(self, center + Vector3(rng.randf_range(-34, 34), 0, rng.randf_range(-34, 34)), rng.randf_range(0.0, TAU), rng)
+		if rng.randf() < 0.3:
+			CityDetail.puddle(self, center + Vector3(rng.randf_range(-30, 30), 0.02, rng.randf_range(-30, 30)), rng)
+		if rng.randf() < 0.4:
+			CityDetail.kiosk(self, center + Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30)), rng.randf_range(0.0, TAU))
+	if zone == "private":
+		for i in range(rng.randi_range(1, 3)):
+			CityDetail.woodpile(self, center + Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60)), rng.randf_range(0.0, TAU), rng)
 
 
 func _fill_center(center: Vector3) -> void:
@@ -572,6 +654,8 @@ func _make_house(center: Vector3, w: float, d: float, floors: int, table: String
 	var wall_mat: Material = TextureLib.concrete(rng.randi() % 4)
 	var frame_mat: Material = TextureLib.window_frame(true)
 	match facade:
+		"panel":
+			wall_mat = TextureLib.panel_wall(rng.randi() % 4)
 		"brick":
 			wall_mat = TextureLib.brick()
 			frame_mat = TextureLib.window_frame(false)
@@ -654,6 +738,31 @@ func _make_house(center: Vector3, w: float, d: float, floors: int, table: String
 
 	if opts.has("label"):
 		_make_label(String(opts["label"]), root.position + Vector3(0, h + 1.2 + (floors - 1) * 3.0 + 1.2, d * 0.5 + 0.7))
+
+	# балконы
+	if floors >= 2 and _detail != "low":
+		for f in range(1, floors):
+			if rng.randf() > 0.6:
+				continue
+			var count := 1 if w < 34.0 else 2
+			for i in range(count):
+				var bx := -w * 0.24 + float(i) * w * 0.48
+				CityDetail.balcony(root, Vector3(bx, h + float(f - 1) * 3.0 + 0.06, d * 0.5 + 0.05), 3.2, true)
+			CityDetail.ac_unit(root, Vector3(w * 0.42, h + float(f - 1) * 3.0 + 1.4, d * 0.5 + 0.1), true)
+
+	# крыша: вентиляция, антенны, тарелки
+	if _detail != "low":
+		CityDetail.roof_clutter(root, w, d, h + float(maxi(floors - 1, 0)) * 3.0 + 0.5, rng)
+
+	# подъезд с козырьком и лампочкой
+	CityDetail.entrance_porch(root, Vector3(door_offset, 0.0, d * 0.5), 2.6, rng.randf() < 0.5)
+
+	# пол здания: другой звук шагов
+	_floor_rects.append(Rect2(center.x - w * 0.5, center.z - d * 0.5, w, d))
+
+	# обстановка квартиры на первом этаже рядом с домом игрока
+	if floors >= 2 and _detail != "low" and Vector2(center.x, center.z).distance_to(Vector2(home_point.x, home_point.z)) < 320.0:
+		InteriorFactory.furnish_apartment(root, body, rng, w, d, door_offset)
 
 	if bool(opts.get("balcony", false)):
 		_deco_box_at(root, Vector3(w * 0.35, 0.12, 1.4), Vector3(0, h - 0.5, d * 0.5 + 0.7), TextureLib.concrete(2))
@@ -771,44 +880,16 @@ func _make_fence(center: Vector3, w: float, d: float, rot: float = 0.0) -> void:
 
 
 func _make_tree(pos: Vector3) -> void:
-	var root := Node3D.new()
-	root.position = Vector3(pos.x, 0, pos.z)
-	add_child(root)
-	var trunk := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.18
-	cyl.bottom_radius = 0.34
-	cyl.height = rng.randf_range(3.4, 5.2)
-	trunk.mesh = cyl
-	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.22, 0.18, 0.14)
-	bark.roughness = 1.0
-	trunk.material_override = bark
-	trunk.position = Vector3(0, cyl.height * 0.5, 0)
-	root.add_child(trunk)
-	var leaves: Material = TextureLib.grass()
-	for i in range(3):
-		var crown := MeshInstance3D.new()
-		var sphere := SphereMesh.new()
-		sphere.radius = rng.randf_range(1.3, 2.0)
-		sphere.height = sphere.radius * 1.8
-		crown.mesh = sphere
-		crown.material_override = leaves
-		crown.position = Vector3(rng.randf_range(-0.7, 0.7), cyl.height + rng.randf_range(-0.2, 1.1), rng.randf_range(-0.7, 0.7))
-		crown.rotation = Vector3(rng.randf_range(0, 3), rng.randf_range(0, 3), rng.randf_range(0, 3))
-		root.add_child(crown)
+	TreeFactory.make(self, rng, Vector3(pos.x, 0.0, pos.z), rng.randf_range(0.85, 1.25), 0.42, _detail != "low")
+	return
+
+
+func _make_bush(pos: Vector3) -> void:
+	TreeFactory.make_bush(self, rng, Vector3(pos.x, 0.0, pos.z), rng.randf_range(0.8, 1.5))
 
 
 func _make_bench(pos: Vector3) -> void:
-	var root := Node3D.new()
-	root.position = pos
-	root.rotation.y = rng.randf_range(0, TAU)
-	add_child(root)
-	var wood := TextureLib.wood(true)
-	_deco_box_at(root, Vector3(1.8, 0.09, 0.5), Vector3(0, 0.45, 0), wood)
-	_deco_box_at(root, Vector3(1.8, 0.5, 0.08), Vector3(0, 0.75, -0.24), wood)
-	for x in [-0.75, 0.75]:
-		_deco_box_at(root, Vector3(0.08, 0.45, 0.5), Vector3(x, 0.22, 0), TextureLib.metal(true))
+	CityDetail.bench(self, Vector3(pos.x, 0.0, pos.z), rng.randf_range(0.0, TAU))
 
 
 func _make_wreck(pos: Vector3) -> void:
@@ -1191,10 +1272,14 @@ func _build_graph_park() -> void:
 	cap.material_override = TextureLib.metal(false)
 	cap.position = rotunda + Vector3(0, 5.4, 0)
 	add_child(cap)
-	for i in range(9):
-		_make_tree(pos + Vector3(rng.randf_range(-70, 70), 0, rng.randf_range(-70, 70)))
+	for i in range(16):
+		_make_tree(pos + Vector3(rng.randf_range(-72, 72), 0, rng.randf_range(-72, 72)))
+	for i in range(14):
+		_make_bush(pos + Vector3(rng.randf_range(-70, 70), 0, rng.randf_range(-70, 70)))
 	for i in range(3):
 		_make_bench(pos + Vector3(-30.0 + i * 24.0, 0, -30.0))
+	for i in range(4):
+		CityDetail.street_lamp(self, pos + Vector3(-40.0 + i * 27.0, 0, -14.0), 0.0, FlickerLamp.Mode.STEADY)
 	_deco_box_at(self, Vector3(90.0, 0.08, 5.0), pos + Vector3(0, 0.04, -6.0), TextureLib.sidewalk())
 	_deco_box_at(self, Vector3(5.0, 0.08, 70.0), pos + Vector3(6.0, 0.04, 10.0), TextureLib.sidewalk())
 
@@ -1304,8 +1389,10 @@ func _build_victory_forest() -> void:
 	# «Лес Победы» с лыжероллерной трассой
 	var base := Vector3(760, 0, -620)
 	_landmark("Лес Победы", base, "park")
-	for i in range(30):
-		_make_tree(base + Vector3(rng.randf_range(-120, 120), 0, rng.randf_range(-120, 120)))
+	for i in range(44):
+		_make_tree(base + Vector3(rng.randf_range(-125, 125), 0, rng.randf_range(-125, 125)))
+	for i in range(26):
+		_make_bush(base + Vector3(rng.randf_range(-120, 120), 0, rng.randf_range(-120, 120)))
 	for i in range(24):
 		var a := TAU * float(i) / 24.0
 		_deco_box_at(self, Vector3(6.0, 0.06, 3.0), base + Vector3(cos(a) * 70.0, 0.03, sin(a) * 70.0), TextureLib.asphalt(), Vector3(0, -a, 0))
@@ -1562,6 +1649,23 @@ func _build_spawn_house() -> void:
 	_make_tree(center + Vector3(-12, 0, 12))
 	_make_tree(center + Vector3(24, 0, -6))
 
+	# ---- свет и детали квартиры ----
+	_floor_rects.append(Rect2(center.x - w * 0.5, center.z - d * 0.5, w, d))
+	InteriorFactory.ceiling_lamp(root, Vector3(-11.0, 2.9, -3.4), 1.05)
+	InteriorFactory.ceiling_lamp(root, Vector3(-9.0, 2.9, 4.3), 0.8, Color(1.0, 0.92, 0.74))
+	InteriorFactory.ceiling_lamp(root, Vector3(9.5, 2.9, 0.0), 0.6, Color(1.0, 0.84, 0.6))
+	InteriorFactory.radiator(root, Vector3(-8.4, 0.12, -6.0), true)
+	InteriorFactory.radiator(root, Vector3(-2.0, 0.12, -6.0), true)
+	InteriorFactory.radiator(root, Vector3(-13.0, 0.12, 6.05), true)
+	InteriorFactory.picture(root, Vector3(-12.0, 1.8, -6.12), true, rng)
+	InteriorFactory.picture(root, Vector3(-4.2, 1.72, -6.12), true, rng)
+	InteriorFactory.plant(root, Vector3(4.3, 0.12, -5.5), rng)
+	InteriorFactory.plant(root, Vector3(-16.4, 0.12, 6.0), rng)
+	# телевизор на тумбе у перегородки
+	InteriorFactory.solid(root, body, Vector3(5.55, 0.36, -3.2), Vector3(0.5, 0.5, 1.5), TextureLib.wood(false))
+	_deco_box_at(root, Vector3(0.14, 0.82, 1.15), Vector3(5.5, 1.03, -3.2), CityDetail.dark_mat())
+	_deco_box_at(root, Vector3(0.03, 0.68, 0.98), Vector3(5.4, 1.03, -3.2), TextureLib.glass(true, true))
+
 	spawn_point = center + Vector3(0.0, 1.35, -2.0)
 	_landmark("Квартира", center, "home")
 
@@ -1779,6 +1883,19 @@ func random_spawn_point(around: Vector3, min_dist: float = 35.0, max_dist: float
 # =====================================================================
 #  Названия мест
 # =====================================================================
+
+## Поверхность под ногами: для звука шагов.
+func surface_at(pos: Vector3) -> String:
+	var point := Vector2(pos.x, pos.z)
+	for rect in _floor_rects:
+		if (rect as Rect2).has_point(point):
+			return "wood"
+	for entry in _surface_rects:
+		var area: Rect2 = entry["rect"]
+		if area.has_point(point):
+			return String(entry["kind"])
+	return "grass"
+
 
 func street_name_at(pos: Vector3) -> String:
 	var best := ""

@@ -32,3 +32,6 @@ yarn-error.log*
 build/
 *.tmp
 *.log
+
+# Python cache
+__pycache__/

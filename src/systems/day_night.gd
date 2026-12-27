@@ -35,22 +35,29 @@ func update() -> void:
 
 	sun.visible = is_day
 	if is_day:
-		sun.light_energy = 0.15 + elevation * 1.35
+		sun.light_energy = 0.2 + elevation * 1.7
 		sun.rotation_degrees = Vector3(-(8.0 + elevation * 72.0), -40.0 + day_phase * 110.0, 0.0)
-		var warm := clampf(1.0 - elevation * 2.4, 0.0, 1.0)
-		sun.light_color = Color(1.0, 0.96 - warm * 0.32, 0.86 - warm * 0.5)
+		var warm := clampf(1.0 - elevation * 2.2, 0.0, 1.0)
+		sun.light_color = Color(1.0, 0.95 - warm * 0.34, 0.84 - warm * 0.52)
 	else:
 		sun.light_energy = 0.0
 
 	moon.visible = not is_day
 	if moon != null:
-		moon.light_energy = 0.22 if not is_day else 0.0
+		moon.light_energy = 0.42 if not is_day else 0.0
 		moon.light_color = Color(0.55, 0.65, 0.9)
 		moon.rotation_degrees = Vector3(-55.0, 35.0, 0.0)
 
-	var ambient := 0.045 + daylight * 0.42
+	var ambient := 0.09 + daylight * 0.4
 	env.ambient_light_energy = ambient
-	env.background_energy_multiplier = 0.12 + daylight * 1.0
+	env.background_energy_multiplier = 0.16 + daylight * 1.0
+	# ночью сильнее bloom, ниже насыщенность и чуть выше контраст — город читается силуэтами
+	env.glow_intensity = lerpf(1.5, 0.7, daylight)
+	env.glow_bloom = lerpf(0.22, 0.1, daylight)
+	env.adjustment_contrast = lerpf(1.2, 1.12, daylight)
+	env.adjustment_saturation = lerpf(0.74, 1.0, daylight)
+	env.adjustment_brightness = lerpf(1.06, 1.0, daylight)
+	env.volumetric_fog_density = lerpf(0.02, 0.008, daylight)
 
 	if sky != null:
 		var night_top := Color(0.015, 0.02, 0.045)
@@ -88,7 +95,7 @@ func update() -> void:
 		fog *= 1.7
 	env.fog_enabled = true
 	env.fog_density = fog
-	env.fog_light_color = Color(0.5, 0.53, 0.58).lerp(Color(0.12, 0.13, 0.16), 1.0 - daylight)
+	env.fog_light_color = Color(0.5, 0.53, 0.58).lerp(Color(0.14, 0.16, 0.22), 1.0 - daylight)
 	env.fog_sky_affect = 0.6
 
 

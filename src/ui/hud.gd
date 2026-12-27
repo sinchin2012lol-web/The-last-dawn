@@ -16,6 +16,7 @@ var day_label: Label
 var time_label: Label
 var weather_label: Label
 var location_label: Label
+var gear_label: Label
 var objective_label: Label
 var message_box: VBoxContainer
 var prompt_label: Label
@@ -44,6 +45,7 @@ func _ready() -> void:
 	GameState.damage_taken.connect(_on_damage)
 	if GameState.objective != "":
 		objective_label.text = GameState.objective
+	_update_gear()
 
 
 func setup(player_ref: Player, world_ref: WorldBuilder) -> void:
@@ -124,6 +126,9 @@ func _build() -> void:
 	location_label = UITheme.label("Многоэтажки", 15, UITheme.TEXT)
 	location_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	info_box.add_child(location_label)
+	gear_label = UITheme.label("", 15, UITheme.ACCENT)
+	gear_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	info_box.add_child(gear_label)
 	objective_label = UITheme.wrap_label("", 15, UITheme.WARN)
 	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	objective_label.custom_minimum_size = Vector2(300, 0)
@@ -148,7 +153,7 @@ func _build() -> void:
 
 	hint_label = UITheme.label("", 13, UITheme.DIM)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hint_label.text = "WASD — идти · Shift — бежать · Ctrl — красться · E — действие · Tab — рюкзак · M — карта · Esc — пауза"
+	hint_label.text = "WASD — идти · Shift — бежать · Ctrl — красться · E — действие · F — фонарик · Tab — рюкзак · M — карта · Esc — пауза"
 	bottom.add_child(hint_label)
 
 	# центр: прицел, подсказка, поиск
@@ -214,6 +219,30 @@ func _build() -> void:
 	damage_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	damage_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(damage_rect)
+
+
+func _update_gear() -> void:
+	if player == null:
+		return
+	if not GameState.has_item("flashlight"):
+		gear_label.text = "ФОНАРИКА НЕТ"
+		gear_label.add_theme_color_override("font_color", UITheme.DIM)
+		return
+	var text := "ФОНАРИК: ВКЛ  %d%%" % int(player.battery)
+	if not player.flash_on:
+		text = "ФОНАРИК: ВЫКЛ  %d%%" % int(player.battery)
+	elif player.battery < 20.0:
+		text = "ФОНАРИК: ВКЛ  %d%% — САДИТСЯ" % int(player.battery)
+	var spare := GameState.item_count("batteries")
+	if spare > 0:
+		text += "  ·  батареек: %d" % spare
+	gear_label.text = text
+	if player.flash_on and player.battery < 20.0:
+		gear_label.add_theme_color_override("font_color", UITheme.BAD)
+	elif player.flash_on:
+		gear_label.add_theme_color_override("font_color", UITheme.ACCENT)
+	else:
+		gear_label.add_theme_color_override("font_color", UITheme.DIM)
 
 
 func _panel(parent: Node, min_size: Vector2) -> PanelContainer:
@@ -284,6 +313,7 @@ func _process(delta: float) -> void:
 	if world != null:
 		location_label.text = world.district_name_at(player.global_position)
 	objective_label.text = GameState.objective
+	_update_gear()
 
 	# подсказка взаимодействия
 	if player.search_targeting():
