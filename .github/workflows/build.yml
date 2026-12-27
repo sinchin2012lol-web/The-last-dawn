@@ -1,0 +1,136 @@
+name: Build Windows
+
+on:
+  push:
+    branches:
+      - main
+      - "arena/**"
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.4.1
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    name: Проверка скриптов (headless)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Кэш Godot и шаблонов
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Скачать Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin
+          wget -q -O /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot-bin
+          chmod +x ~/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          wget -q -O /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mkdir -p /tmp/templates ~/.local/share/godot/export_templates
+          unzip -q /tmp/templates.tpz -d /tmp/templates
+          mv /tmp/templates/templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - name: Проверить версию
+        run: |
+          sudo ln -sf ~/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+
+      - name: Импорт проекта
+        run: godot --headless --path . --import
+
+      - name: Автоматический прогон игры (smoke test)
+        run: |
+          set -o pipefail
+          timeout 240 godot --headless --path . -- --smoke 2>&1 | tee smoke.log
+
+      - name: Проверить лог на ошибки
+        run: |
+          if grep -nE "SCRIPT ERROR|Parse Error|Invalid call|Attempt to call|Invalid access" smoke.log; then
+            echo "::error::Найдены ошибки скриптов"
+            exit 1
+          fi
+          grep -q "SMOKE: OK" smoke.log || { echo "::error::Smoke test не дошёл до конца"; exit 1; }
+          echo "Скрипты отработали без ошибок."
+
+      - name: Выложить лог
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-log
+          path: smoke.log
+          if-no-files-found: ignore
+
+  build:
+    name: Сборка .exe
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Кэш Godot и шаблонов
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Скачать Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin
+          wget -q -O /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot-bin
+          chmod +x ~/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          wget -q -O /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mkdir -p /tmp/templates ~/.local/share/godot/export_templates
+          unzip -q /tmp/templates.tpz -d /tmp/templates
+          mv /tmp/templates/templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - name: Импорт проекта
+        run: |
+          sudo ln -sf ~/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+          godot --headless --path . --import
+
+      - name: Экспорт Windows (.exe)
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows Desktop" build/windows/PosledniyRassvet.exe
+          ls -la build/windows
+
+      - name: Упаковать архив
+        run: |
+          cd build/windows
+          cp PosledniyRassvet.exe ../Posledniy-Rassvet-0.1-win64.exe
+          zip -9 ../Posledniy-Rassvet-0.1-win64.zip PosledniyRassvet.exe
+          ls -la ..
+
+      - name: Артефакт сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: Posledniy-Rassvet-0.1-win64
+          path: |
+            build/Posledniy-Rassvet-0.1-win64.zip
+            build/Posledniy-Rassvet-0.1-win64.exe
+          if-no-files-found: error
+
+      - name: Публикация релиза
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view v0.1.0 >/dev/null 2>&1 || gh release create v0.1.0 --title "Последний рассвет 0.1.0" --notes-file RELEASE_NOTES.md
+          gh release upload v0.1.0 build/Posledniy-Rassvet-0.1-win64.zip build/Posledniy-Rassvet-0.1-win64.exe --clobber

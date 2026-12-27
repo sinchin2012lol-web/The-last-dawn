@@ -1,0 +1,55 @@
+; Конфигурация проекта «Последний рассвет» (Godot 4.4)
+; Игра: одиночное выживание в разрушенном городе.
+
+config_version=5
+
+[application]
+
+config/name="Последний рассвет"
+config/version="0.1.0"
+config/description="Выживание в разрушенном городе. Тебе десять лет, и у тебя есть только надежда."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.4", "Forward Plus")
+config/icon="res://icon.svg"
+boot_splash/show_image=false
+
+[autoload]
+
+Controls="*res://src/core/controls.gd"
+ItemsDB="*res://src/core/items_db.gd"
+SFX="*res://src/core/sfx.gd"
+GameState="*res://src/core/game_state.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/mode=0
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[gui]
+
+theme/default_font_multichannel_signed_distance_field=true
+
+[layer_names]
+
+3d_physics/layer_1="world"
+3d_physics/layer_2="player"
+3d_physics/layer_3="actors"
+3d_physics/layer_4="loot"
+3d_physics/layer_5="interact"
+
+[physics]
+
+common/physics_ticks_per_second=60
+3d/default_gravity=20.0
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1
+environment/defaults/default_clear_color=Color(0.04, 0.045, 0.055, 1)
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
