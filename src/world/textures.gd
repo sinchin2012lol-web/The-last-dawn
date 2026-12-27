@@ -215,7 +215,6 @@ static func foliage(color: Color) -> StandardMaterial3D:
 	mat.metallic = 0.0
 	mat.backlight_enabled = true
 	mat.backlight = color.lightened(0.35)
-	mat.backlight_energy = 0.6
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_materials[key] = mat
 	return mat

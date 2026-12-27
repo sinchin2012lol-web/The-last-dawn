@@ -325,7 +325,13 @@ static func entrance_porch(parent: Node3D, pos: Vector3, width: float, with_ligh
 		lamp.cast_shadows = false
 		lamp.position = pos + Vector3(0, 2.55, 1.0)
 		parent.add_child(lamp)
-		lamp.setup(FlickerLamp.Mode.DYING, Color(1.0, 0.8, 0.55), 2.0, 8.0)
+		var roll := randf()
+		var lamp_mode := FlickerLamp.Mode.STEADY
+		if roll < 0.22:
+			lamp_mode = FlickerLamp.Mode.DYING
+		elif roll < 0.38:
+			lamp_mode = FlickerLamp.Mode.DEAD
+		lamp.setup(lamp_mode, Color(1.0, 0.8, 0.55), 2.0, 8.0)
 	else:
 		box(parent, Vector3(0.18, 0.12, 0.18), pos + Vector3(0, 2.6, 0.9), TextureLib.metal(false))
 

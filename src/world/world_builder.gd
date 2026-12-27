@@ -755,7 +755,7 @@ func _make_house(center: Vector3, w: float, d: float, floors: int, table: String
 		CityDetail.roof_clutter(root, w, d, h + float(maxi(floors - 1, 0)) * 3.0 + 0.5, rng)
 
 	# подъезд с козырьком и лампочкой
-	CityDetail.entrance_porch(root, Vector3(door_offset, 0.0, d * 0.5), 2.6, rng.randf() < 0.5)
+	CityDetail.entrance_porch(root, Vector3(door_offset, 0.0, d * 0.5), 2.6, rng.randf() < 0.42)
 
 	# пол здания: другой звук шагов
 	_floor_rects.append(Rect2(center.x - w * 0.5, center.z - d * 0.5, w, d))
@@ -1887,13 +1887,13 @@ func random_spawn_point(around: Vector3, min_dist: float = 35.0, max_dist: float
 ## Поверхность под ногами: для звука шагов.
 func surface_at(pos: Vector3) -> String:
 	var point := Vector2(pos.x, pos.z)
-	for rect in _floor_rects:
-		if (rect as Rect2).has_point(point):
-			return "wood"
 	for entry in _surface_rects:
 		var area: Rect2 = entry["rect"]
 		if area.has_point(point):
 			return String(entry["kind"])
+	for rect in _floor_rects:
+		if (rect as Rect2).has_point(point):
+			return "wood"
 	return "grass"
 
 
