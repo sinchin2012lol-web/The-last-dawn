@@ -15,6 +15,8 @@ const ROAD_W := 14.0
 const SIDEWALK := 3.5
 const WALL_H := 3.1
 const OUTER_BLOCK := 200.0
+## Проём в земле под домом на Дорожной (x, z, ширина, глубина) — там подвал.
+const HOME_HOLE := Rect2(133.0, 133.5, 34.0, 13.0)
 
 ## Вертикальные улицы (север — юг).
 const STREETS_X := [
@@ -99,22 +101,35 @@ func _clear() -> void:
 # =====================================================================
 
 func _build_ground() -> void:
+	# Земля сделана кольцом: под домом на Дорожной оставлен проём под подвал.
 	var ground := StaticBody3D.new()
 	ground.collision_layer = 1
 	ground.collision_mask = 0
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(HALF * 2.4, 2.0, HALF * 2.4)
-	shape.shape = box
-	shape.position = Vector3(0, -1.0, 0)
-	ground.add_child(shape)
-	var mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(HALF * 2.4, HALF * 2.4)
-	mesh.mesh = plane
-	mesh.material_override = TextureLib.ground()
-	ground.add_child(mesh)
 	add_child(ground)
+	var half := HALF * 1.2
+	var hole := HOME_HOLE
+	var plates: Array = [
+		Rect2(-half, -half, hole.position.x + half, half * 2.0),
+		Rect2(hole.position.x + hole.size.x, -half, half - (hole.position.x + hole.size.x), half * 2.0),
+		Rect2(hole.position.x, -half, hole.size.x, hole.position.y + half),
+		Rect2(hole.position.x, hole.position.y + hole.size.y, hole.size.x, half - (hole.position.y + hole.size.y)),
+	]
+	for i in range(plates.size()):
+		var rect: Rect2 = plates[i]
+		var center := Vector3(rect.position.x + rect.size.x * 0.5, 0.0, rect.position.y + rect.size.y * 0.5)
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(rect.size.x, rect.size.y)
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = plane
+		mesh.material_override = TextureLib.ground()
+		mesh.position = center
+		ground.add_child(mesh)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(rect.size.x, 2.0, rect.size.y)
+		shape.shape = box
+		shape.position = center + Vector3(0.0, -1.0, 0.0)
+		ground.add_child(shape)
 
 
 func _build_river() -> void:
@@ -348,6 +363,25 @@ func _solid(body: Node3D, center: Vector3, size: Vector3, mat: Material) -> void
 	box_shape.size = size
 	shape.shape = box_shape
 	shape.position = center
+	body.add_child(shape)
+
+
+func _solid_rot(body: Node3D, center: Vector3, size: Vector3, mat: Material, rot: Vector3) -> void:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = mat
+	mesh.position = center
+	mesh.rotation = rot
+	body.add_child(mesh)
+
+	var shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = size
+	shape.shape = box_shape
+	shape.position = center
+	shape.rotation = rot
 	body.add_child(shape)
 
 
@@ -1342,8 +1376,80 @@ func _build_spawn_house() -> void:
 	var frame_mat: Material = TextureLib.window_frame(true)
 	var glass_pane: Material = TextureLib.glass(false, false)
 
-	_deco_box_at(body, Vector3(w, 0.12, d), Vector3(0, 0.06, 0), TextureLib.concrete(2))
+	# ---- пол квартиры с проёмом под лестницу в подвал ----
+	var floor_mat: Material = TextureLib.concrete(2)
+	var hole_x0 := 11.6
+	var hole_x1 := 14.4
+	var hole_z0 := -2.0
+	var hole_z1 := 2.6
+	_solid(body, Vector3((-w * 0.5 + hole_x0) * 0.5, 0.06, 0.0), Vector3(hole_x0 + w * 0.5, 0.12, d), floor_mat)
+	_solid(body, Vector3((hole_x1 + w * 0.5) * 0.5, 0.06, 0.0), Vector3(w * 0.5 - hole_x1, 0.12, d), floor_mat)
+	_solid(body, Vector3((hole_x0 + hole_x1) * 0.5, 0.06, (hole_z0 - d * 0.5) * 0.5), Vector3(hole_x1 - hole_x0, 0.12, hole_z0 + d * 0.5), floor_mat)
+	_solid(body, Vector3((hole_x0 + hole_x1) * 0.5, 0.06, (hole_z1 + d * 0.5) * 0.5), Vector3(hole_x1 - hole_x0, 0.12, d * 0.5 - hole_z1), floor_mat)
 	_solid(body, Vector3(0, h + 0.12, 0), Vector3(w + 0.4, 0.24, d + 0.4), wall_mat)
+
+	# ---- подвал ----
+	var basement := -2.7
+	var basement_mat: Material = TextureLib.concrete(3)
+	_solid(body, Vector3(0, basement - 0.1, 0), Vector3(w, 0.2, d), TextureLib.concrete(1))
+	_solid(body, Vector3(0, basement * 0.5, -d * 0.5 + 0.2), Vector3(w, -basement, 0.4), basement_mat)
+	_solid(body, Vector3(0, basement * 0.5, d * 0.5 - 0.2), Vector3(w, -basement, 0.4), basement_mat)
+	_solid(body, Vector3(-w * 0.5 + 0.2, basement * 0.5, 0), Vector3(0.4, -basement, d), basement_mat)
+	_solid(body, Vector3(w * 0.5 - 0.2, basement * 0.5, 0), Vector3(0.4, -basement, d), basement_mat)
+	# лестница вниз: вход со стороны прихожей (юг), спуск на север
+	var steps := 9
+	var run := (hole_z1 - hole_z0) / float(steps)
+	var step_mat: Material = TextureLib.concrete(2)
+	var slope := (0.12 - basement) / (hole_z1 - hole_z0)
+	for i in range(steps):
+		var step_z := hole_z0 + run * (float(i) + 0.5)
+		var top := 0.12 - (hole_z1 - step_z) * slope
+		_deco_box_at(body, Vector3(hole_x1 - hole_x0, 0.34, run + 0.02),
+			Vector3((hole_x0 + hole_x1) * 0.5, top - 0.17, step_z), step_mat)
+	# наклонный коллайдер под ступенями: по нему реально ходишь вверх и вниз
+	var ramp_mid := Vector3((hole_x0 + hole_x1) * 0.5, (basement + 0.12) * 0.5 - 0.15, (hole_z0 + hole_z1) * 0.5)
+	var ramp_len := sqrt(pow(hole_z1 - hole_z0, 2.0) + pow(0.12 - basement, 2.0)) + 0.3
+	var ramp_angle := atan2(0.12 - basement, hole_z1 - hole_z0)
+	_solid_rot(body, ramp_mid, Vector3(hole_x1 - hole_x0, 0.3, ramp_len), step_mat, Vector3(-ramp_angle, 0.0, 0.0))
+	# перила у лестницы
+	var rail_mat: Material = TextureLib.metal(true)
+	for rail_x in [hole_x0 - 0.07, hole_x1 + 0.07]:
+		_solid(body, Vector3(rail_x, 0.55, (hole_z0 + hole_z1) * 0.5), Vector3(0.07, 1.1, hole_z1 - hole_z0), rail_mat)
+
+	# ---- лампы: рабочая, умирающая, мёртвая ----
+	_add_lamp(root, Vector3(-10.0, 0.0, -3.4), FlickerLamp.Mode.STEADY, Color(1.0, 0.82, 0.58), 1.15, 10.0)
+	_add_lamp(root, Vector3(2.0, 0.0, 3.2), FlickerLamp.Mode.DYING, Color(1.0, 0.78, 0.5), 1.3, 9.0)
+	_add_lamp(root, Vector3(13.0, 0.0, -4.4), FlickerLamp.Mode.DEAD, Color(0.86, 0.8, 0.68), 1.0, 8.0)
+	_add_lamp(root, Vector3(10.5, 3.1, 0.0), FlickerLamp.Mode.DYING, Color(1.0, 0.86, 0.62), 0.9, 7.5)
+
+	# ---- хлам в подвале ----
+	var cellar_wood: Material = TextureLib.wood(true)
+	_deco_box_at(root, Vector3(0.08, 1.9, 4.2), Vector3(-15.9, basement + 0.95, -2.4), cellar_wood)
+	for i in range(3):
+		_deco_box_at(root, Vector3(1.0, 0.07, 4.2), Vector3(-15.35, basement + 0.5 + i * 0.62, -2.4), TextureLib.wood(false))
+	for i in range(6):
+		var jar := MeshInstance3D.new()
+		var jcyl := CylinderMesh.new()
+		jcyl.top_radius = 0.09
+		jcyl.bottom_radius = 0.09
+		jcyl.height = 0.24
+		jar.mesh = jcyl
+		jar.material_override = TextureLib.glass(false, true)
+		jar.position = Vector3(-15.3 + rng.randf_range(-0.15, 0.15),
+			basement + 0.67 + float(i % 3) * 0.62, -3.9 + float(i / 3) * 1.4)
+		root.add_child(jar)
+	_deco_cylinder(center + Vector3(-11.0, basement, -4.6), 0.5, 1.7, TextureLib.metal(true))
+	_deco_cylinder(center + Vector3(-8.0, basement, -4.6), 0.3, 2.6, TextureLib.metal(true))
+	for i in range(4):
+		_deco_box_at(root, Vector3(0.16, 0.16, 12.0), Vector3(-14.0 + i * 2.0, basement + 2.45, 0.0), TextureLib.metal(true))
+	_deco_box_at(root, Vector3(0.9, 0.7, 0.7), Vector3(6.0, basement + 0.35, -4.6), cellar_wood)
+	_deco_box_at(root, Vector3(0.6, 0.5, 0.5), Vector3(6.95, basement + 0.25, -4.15), cellar_wood)
+	_deco_cylinder(center + Vector3(8.2, basement, 4.6), 0.18, 0.34, TextureLib.metal(false))
+	_solid(body, Vector3(-4.0, basement + 0.12, 4.4), Vector3(1.9, 0.24, 0.9), TextureLib.fabric(Color(0.4, 0.38, 0.34)))
+	_deco_box_at(root, Vector3(1.2, 0.02, 2.0), Vector3(0.0, basement + 0.01, 0.6), TextureLib.fabric(Color(0.18, 0.2, 0.22)))
+	_spawn_container(center + Vector3(-15.0, basement, 1.6), "apartments", "shelf")
+	_spawn_container(center + Vector3(-13.4, basement, 3.2), "supermarket", "crate")
+	_spawn_container(center + Vector3(5.0, basement, -4.2), "private", "crate")
 
 	# южный фасад: подъездная дверь + окна
 	var south: Array = []
@@ -1390,7 +1496,7 @@ func _build_spawn_house() -> void:
 	_solid(body, Vector3(8.0, 0.35, 6.0), Vector3(1.6, 0.7, 0.5), wood_light)  # тумба
 	_deco_box_at(root, Vector3(0.6, 0.9, 0.04), Vector3(11.4, 1.6, 6.3), TextureLib.glass(false, true))  # зеркало
 	_deco_box_at(root, Vector3(0.5, 0.5, 0.5), Vector3(13.0, 1.55, 5.9), TextureLib.fabric(Color(0.5, 0.15, 0.14)))  # куртка на крючке
-	_deco_box_at(root, Vector3(2.4, 0.02, 4.0), Vector3(11.0, 0.14, 0.0), TextureLib.fabric(Color(0.32, 0.3, 0.28)))  # коврик
+	_deco_box_at(root, Vector3(2.0, 0.02, 3.0), Vector3(8.4, 0.14, 0.0), TextureLib.fabric(Color(0.32, 0.3, 0.28)))  # коврик
 	_spawn_container(Vector3(150 + 13.0, 0, 140 - 6.0), "apartments", "locker")
 
 	# ---- комната ----
@@ -1493,6 +1599,15 @@ func _build_shelter_house() -> void:
 	_fire_at(center + Vector3(9.0, 0, -6.0), 1.7)
 
 
+## Лампа в подвале или прихожей: свет, мигание и щелчки по расстоянию.
+func _add_lamp(parent: Node3D, pos: Vector3, lamp_mode: int, color: Color, energy: float, lamp_range: float) -> FlickerLamp:
+	var lamp := FlickerLamp.new()
+	lamp.position = pos
+	parent.add_child(lamp)
+	lamp.setup(lamp_mode, color, energy, lamp_range)
+	return lamp
+
+
 func _make_shelter_site(pos: Vector3, title: String) -> void:
 	var site := ShelterSite.new()
 	site.position = pos
@@ -1587,7 +1702,7 @@ func _container_kind(table: String) -> String:
 
 func _spawn_container(pos: Vector3, table: String, kind: String = "") -> LootNode:
 	var node := LootNode.new()
-	node.position = Vector3(pos.x, 0.0, pos.z)
+	node.position = Vector3(pos.x, pos.y, pos.z)
 	add_child(node)
 	var id := "loot_%03d" % _index
 	_index += 1

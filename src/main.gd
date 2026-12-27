@@ -43,7 +43,7 @@ func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	print("«Последний рассвет» 0.2 — главное меню готово")
+	print("«Последний рассвет» 0.2.1 — главное меню готово")
 	if _smoke_requested():
 		smoke_mode = true
 		call_deferred("_run_smoke_test")
@@ -272,6 +272,7 @@ func _start_new_game(difficulty: String) -> void:
 	_build_world()
 	_enter_game()
 	GameState.msg("Ты дома. Пока ещё дома.", "story")
+	GameState.msg("В кармане — фонарик. F включит его, батареек хватит ненадолго.", "info")
 
 
 func _continue_game() -> void:

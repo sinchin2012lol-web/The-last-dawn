@@ -18,6 +18,8 @@ const SOUNDS := {
 	"radio": "res://assets/audio/radio.wav",
 	"trade": "res://assets/audio/trade.wav",
 	"dog_found": "res://assets/audio/dog_found.wav",
+	"lamp_click": "res://assets/audio/lamp_click.wav",
+	"lamp_buzz": "res://assets/audio/lamp_buzz.wav",
 }
 
 var _cache: Dictionary = {}
