@@ -17,10 +17,8 @@ static func merge_static(root: Node3D, min_count: int = 4) -> int:
 		var merged := _merge_group(items)
 		if merged == null:
 			continue
-		var holder: Node3D = items[0]["parent"]
-		if holder == null or not is_instance_valid(holder):
-			holder = root
-		holder.add_child(merged)
+		# всегда кладём в корень склейки: трансформации уже пересчитаны относительно него
+		root.add_child(merged)
 		for item in items:
 			var node: MeshInstance3D = item["node"]
 			if is_instance_valid(node) and node.get_parent() != null:

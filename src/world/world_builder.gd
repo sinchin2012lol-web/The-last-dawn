@@ -59,6 +59,8 @@ var home_point := Vector3(100, 0, 160)
 
 var _index := 0
 var _detail := "normal"
+var _win_detail := "full"   # full | plain — детальность заполнения окон
+var _no_collide := false   # верхние этажи недоступны: коллизии не нужны
 var _floor_rects: Array = []
 var _surface_rects: Array = []
 
@@ -170,37 +172,135 @@ func _build_streets() -> void:
 		for side in [-1.0, 1.0]:
 			_deco_box(Vector3(HALF * 2.0, 0.3, SIDEWALK), Vector3(0, 0.12, z + side * (ROAD_W * 0.5 + SIDEWALK * 0.5)), walk)
 
-	# дорожная разметка на главных улицах
-	var paint := TextureLib.emissive(Color(0.7, 0.68, 0.6), 0.15)
-	for i in range(-9, 10):
-		_deco_box(Vector3(0.25, 0.02, 2.4), Vector3(-300, 0.11, i * 40.0), paint)
-		_deco_box(Vector3(2.4, 0.02, 0.25), Vector3(i * 40.0, 0.11, 100), paint)
-
-	# поребрики, фонари, люки, трещины и лужи
-	var curb := TextureLib.concrete(1)
 	for street in STREETS_X:
 		var sx := float(street["x"])
 		_surface_rects.append({"rect": Rect2(sx - ROAD_W * 0.5 - SIDEWALK, -HALF, ROAD_W + SIDEWALK * 2.0, HALF * 2.0), "kind": "stone"})
-		for side in [-1.0, 1.0]:
-			_deco_box(Vector3(0.24, 0.4, HALF * 2.0), Vector3(sx + side * (ROAD_W * 0.5 + 0.12), 0.2, 0.0), curb)
-		for i in range(5):
-			var cz := rng.randf_range(-430.0, 430.0)
-			CityDetail.road_crack(self, Vector3(sx + rng.randf_range(-5.0, 5.0), 0.0, cz), rng)
-		for i in range(3):
-			CityDetail.pothole(self, Vector3(sx + rng.randf_range(-5.0, 5.0), 0.0, rng.randf_range(-430.0, 430.0)), rng)
-		if rng.randf() < 0.7:
-			CityDetail.manhole(self, Vector3(sx + rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-380.0, 380.0)))
+		_deco_box(Vector3(0.24, 0.4, HALF * 2.0), Vector3(sx - (ROAD_W * 0.5 + 0.12), 0.2, 0.0), TextureLib.concrete(1))
+		_deco_box(Vector3(0.24, 0.4, HALF * 2.0), Vector3(sx + (ROAD_W * 0.5 + 0.12), 0.2, 0.0), TextureLib.concrete(1))
 	for street in STREETS_Z:
 		var sz := float(street["z"])
 		_surface_rects.append({"rect": Rect2(-HALF, sz - ROAD_W * 0.5 - SIDEWALK, HALF * 2.0, ROAD_W + SIDEWALK * 2.0), "kind": "stone"})
-		for side in [-1.0, 1.0]:
-			_deco_box(Vector3(HALF * 2.0, 0.4, 0.24), Vector3(0.0, 0.2, sz + side * (ROAD_W * 0.5 + 0.12)), curb)
-		for i in range(5):
-			CityDetail.road_crack(self, Vector3(rng.randf_range(-430.0, 430.0), 0.0, sz + rng.randf_range(-5.0, 5.0)), rng)
-		for i in range(3):
-			CityDetail.pothole(self, Vector3(rng.randf_range(-430.0, 430.0), 0.0, sz + rng.randf_range(-5.0, 5.0)), rng)
-		if rng.randf() < 0.7:
-			CityDetail.manhole(self, Vector3(rng.randf_range(-380.0, 380.0), 0.0, sz + rng.randf_range(-4.0, 4.0)))
+		_deco_box(Vector3(HALF * 2.0, 0.4, 0.24), Vector3(0.0, 0.2, sz - (ROAD_W * 0.5 + 0.12)), TextureLib.concrete(1))
+		_deco_box(Vector3(HALF * 2.0, 0.4, 0.24), Vector3(0.0, 0.2, sz + (ROAD_W * 0.5 + 0.12)), TextureLib.concrete(1))
+
+	# всё уличное наполнение — в один контейнер, в конце склеиваем
+	var road := Node3D.new()
+	road.name = "road_detail"
+	add_child(road)
+
+	# разметка: прерывистая осевая на всех улицах
+	var paint := TextureLib.emissive(Color(0.74, 0.72, 0.64), 0.12)
+	var worn := TextureLib.emissive(Color(0.58, 0.56, 0.5), 0.08)
+	for street in STREETS_X:
+		var mx := float(street["x"])
+		var mz := -HALF + 8.0
+		while mz < HALF - 8.0:
+			CityDetail.box(road, Vector3(0.26, 0.02, 2.6), Vector3(mx, 0.11, mz), paint if rng.randf() < 0.8 else worn)
+			mz += 12.0
+	for street in STREETS_Z:
+		var mzz := float(street["z"])
+		var mx2 := -HALF + 8.0
+		while mx2 < HALF - 8.0:
+			CityDetail.box(road, Vector3(2.6, 0.02, 0.26), Vector3(mx2, 0.11, mzz), paint if rng.randf() < 0.8 else worn)
+			mx2 += 12.0
+
+	# пешеходные переходы и стоп-линии у перекрёстков
+	for street in STREETS_X:
+		var cx := float(street["x"])
+		if absf(cx) > 460.0:
+			continue
+		for cross in STREETS_Z:
+			var cz := float(cross["z"])
+			if absf(cz) > 460.0:
+				continue
+			for arm in [-1.0, 1.0]:
+				var edge := cz + arm * (ROAD_W * 0.5 + 4.2)
+				for k in range(4):
+					CityDetail.box(road, Vector3(ROAD_W, 0.02, 0.42), Vector3(cx, 0.112, edge + arm * float(k) * 0.92), paint)
+				CityDetail.box(road, Vector3(ROAD_W * 0.5 - 0.4, 0.02, 0.3),
+					Vector3(cx + (ROAD_W * 0.25 if arm > 0.0 else -ROAD_W * 0.25), 0.112, edge - arm * 2.4), paint)
+
+	# решётки ливнёвки, трещины, ямы, люки, лужи
+	for street in STREETS_X:
+		var sx := float(street["x"])
+		var dz := -420.0
+		while dz < 420.0:
+			CityDetail.storm_drain(road, Vector3(sx + ROAD_W * 0.5 - 0.95, 0.12, dz), 0.0)
+			CityDetail.storm_drain(road, Vector3(sx - ROAD_W * 0.5 + 0.95, 0.12, dz + 22.0), 0.0)
+			dz += 46.0
+		for i in range(7):
+			CityDetail.road_crack(road, Vector3(sx + rng.randf_range(-5.0, 5.0), 0.0, rng.randf_range(-430.0, 430.0)), rng)
+		for i in range(4):
+			CityDetail.pothole(road, Vector3(sx + rng.randf_range(-5.0, 5.0), 0.0, rng.randf_range(-430.0, 430.0)), rng)
+		for i in range(2):
+			CityDetail.manhole(road, Vector3(sx + rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-380.0, 380.0)))
+		if rng.randf() < 0.8:
+			CityDetail.puddle(road, Vector3(sx + rng.randf_range(-4.5, 4.5), 0.02, rng.randf_range(-380.0, 380.0)), rng)
+	for street in STREETS_Z:
+		var sz := float(street["z"])
+		var dx := -420.0
+		while dx < 420.0:
+			CityDetail.storm_drain(road, Vector3(dx, 0.12, sz + ROAD_W * 0.5 - 0.95), PI * 0.5)
+			CityDetail.storm_drain(road, Vector3(dx + 22.0, 0.12, sz - ROAD_W * 0.5 + 0.95), PI * 0.5)
+			dx += 46.0
+		for i in range(7):
+			CityDetail.road_crack(road, Vector3(rng.randf_range(-430.0, 430.0), 0.0, sz + rng.randf_range(-5.0, 5.0)), rng)
+		for i in range(4):
+			CityDetail.pothole(road, Vector3(rng.randf_range(-430.0, 430.0), 0.0, sz + rng.randf_range(-5.0, 5.0)), rng)
+		for i in range(2):
+			CityDetail.manhole(road, Vector3(rng.randf_range(-380.0, 380.0), 0.0, sz + rng.randf_range(-4.0, 4.0)))
+		if rng.randf() < 0.8:
+			CityDetail.puddle(road, Vector3(rng.randf_range(-380.0, 380.0), 0.02, sz + rng.randf_range(-4.5, 4.5)), rng)
+
+	# опоры связи с провисающими проводами вдоль двух улиц
+	for line in [[-300.0, true], [100.0, false]]:
+		var lx := float(line[0])
+		var vertical := bool(line[1])
+		var prev := Vector3.ZERO
+		var has_prev := false
+		var t := -460.0
+		while t < 460.0:
+			var p := Vector3(lx + ROAD_W * 0.5 + 2.4, 0.12, t) if vertical else Vector3(t, 0.12, lx + ROAD_W * 0.5 + 2.4)
+			CityDetail.utility_pole(road, p, 0.0 if vertical else PI * 0.5, rng.randf() < 0.3)
+			if has_prev:
+				for k in [-0.8, 0.0, 0.8]:
+					var off := Vector3(k, 0.0, 0.0) if vertical else Vector3(0.0, 0.0, k)
+					CityDetail.wires(road, prev + off + Vector3(0, 8.1, 0), p + off + Vector3(0, 8.1, 0), 0.85, 1)
+			prev = p
+			has_prev = true
+			t += 48.0
+
+	# светофоры у центральных перекрёстков
+	for spot in [Vector2(-100.0, 100.0), Vector2(100.0, -100.0), Vector2(100.0, 100.0), Vector2(-300.0, 300.0)]:
+		var corner := Vector3(spot.x + ROAD_W * 0.5 + 1.6, 0.12, spot.y + ROAD_W * 0.5 + 1.6)
+		CityDetail.traffic_light(road, corner, PI, rng.randf() < 0.65)
+		CityDetail.traffic_light(road, Vector3(corner.x - (ROAD_W + 3.2), 0.12, corner.z - 3.2), 0.0, rng.randf() < 0.5)
+
+	# остановки общественного транспорта
+	for spot in [Vector2(100.0, 210.0), Vector2(-300.0, -150.0), Vector2(-190.0, 100.0)]:
+		CityDetail.bus_stop(road, Vector3(spot.x + ROAD_W * 0.5 + 3.2, 0.3, spot.y), PI * 0.5 if spot.x > 0.0 else -PI * 0.5)
+		CityDetail.sign_post(road, Vector3(spot.x + ROAD_W * 0.5 + 1.2, 0.3, spot.y + 6.0), 0.0)
+
+	# рекламные щиты и знаки вдоль дорог
+	for spot in [Vector2(-100.0, 260.0), Vector2(300.0, -80.0), Vector2(-420.0, 300.0), Vector2(60.0, -300.0)]:
+		var side := 1.0 if spot.x > 0.0 else -1.0
+		CityDetail.billboard(road, Vector3(spot.x + side * (ROAD_W * 0.5 + 7.0), 0.3, spot.y), -PI * 0.5 * side, rng)
+	for i in range(14):
+		var street := STREETS_X[rng.randi() % STREETS_X.size()]
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		CityDetail.sign_post(road, Vector3(float(street["x"]) + side * (ROAD_W * 0.5 + 2.0), 0.3, rng.randf_range(-420.0, 420.0)),
+			PI * 0.5 if side > 0.0 else -PI * 0.5)
+
+	# бурьян и листва у поребриков
+	for i in range(70):
+		var street2 := STREETS_X[rng.randi() % STREETS_X.size()]
+		var side2 := 1.0 if rng.randf() < 0.5 else -1.0
+		var wp := Vector3(float(street2["x"]) + side2 * (ROAD_W * 0.5 + rng.randf_range(0.6, 3.2)), 0.2, rng.randf_range(-440.0, 440.0))
+		CityDetail.weeds(road, wp, rng)
+	for i in range(30):
+		var street3 := STREETS_Z[rng.randi() % STREETS_Z.size()]
+		var side3 := 1.0 if rng.randf() < 0.5 else -1.0
+		CityDetail.leaf_pile(road, Vector3(rng.randf_range(-440.0, 440.0), 0.18, float(street3["z"]) + side3 * (ROAD_W * 0.5 + rng.randf_range(1.0, 3.2))), rng)
 
 	# фонари вдоль улиц: работают не все
 	var lamp_index := 0
@@ -214,7 +314,7 @@ func _build_streets() -> void:
 			var mode := FlickerLamp.Mode.STEADY
 			if rng.randf() < 0.24:
 				mode = FlickerLamp.Mode.DEAD
-			CityDetail.street_lamp(self, Vector3(lx + side * (ROAD_W * 0.5 + 2.0), 0.0, lz), 0.0 if side < 0.0 else PI, mode)
+			CityDetail.street_lamp(road, Vector3(lx + side * (ROAD_W * 0.5 + 2.0), 0.12, lz), 0.0 if side < 0.0 else PI, mode)
 			lamp_index += 1
 			lz += rng.randf_range(85.0, 135.0)
 	for street in STREETS_Z:
@@ -227,9 +327,12 @@ func _build_streets() -> void:
 			var mode := FlickerLamp.Mode.STEADY
 			if rng.randf() < 0.24:
 				mode = FlickerLamp.Mode.DEAD
-			CityDetail.street_lamp(self, Vector3(wx, 0.0, wz + side * (ROAD_W * 0.5 + 2.0)), -PI * 0.5 if side < 0.0 else PI * 0.5, mode)
+			CityDetail.street_lamp(road, Vector3(wx, 0.12, wz + side * (ROAD_W * 0.5 + 2.0)), -PI * 0.5 if side < 0.0 else PI * 0.5, mode)
 			lamp_index += 1
 			wx += rng.randf_range(95.0, 145.0)
+
+	MeshBatcher.merge_static(road, 5)
+
 
 
 func _build_outskirts() -> void:
@@ -319,28 +422,68 @@ func _fill_block(center: Vector3) -> void:
 			_fill_center(center)
 		_:
 			_fill_residential(center)
-	for i in range(rng.randi_range(2, 4)):
-		_make_tree(center + Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60)))
-	for i in range(rng.randi_range(2, 5)):
-		_make_bush(center + Vector3(rng.randf_range(-58, 58), 0, rng.randf_range(-58, 58)))
-	if rng.randf() < 0.6:
-		_make_bench(center + Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(-50, 50)))
-	if zone == "residential" or zone == "center":
+
+	# зелень квартала
+	for i in range(rng.randi_range(3, 6)):
+		_make_tree(center + Vector3(rng.randf_range(-62, 62), 0, rng.randf_range(-62, 62)))
+	for i in range(rng.randi_range(3, 6)):
+		_make_bush(center + Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60)))
+
+	# двор: всё в одном контейнере, в конце склеиваем в пару мешей
+	var props := Node3D.new()
+	props.name = "yard"
+	add_child(props)
+	var rich := _detail_at(center) != "low"
+
+	if rich:
+		for i in range(rng.randi_range(1, 3)):
+			CityDetail.bench(props, center + Vector3(rng.randf_range(-52, 52), 0, rng.randf_range(-52, 52)), rng.randf_range(0.0, TAU))
 		if rng.randf() < 0.55:
-			CityDetail.playground(self, center + Vector3(rng.randf_range(-26, 26), 0, rng.randf_range(-26, 26)), rng.randf_range(0.0, TAU), rng)
-		if rng.randf() < 0.5:
-			CityDetail.laundry(self, center + Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30)), rng.randf_range(0.0, TAU), rng)
-		if rng.randf() < 0.6:
-			CityDetail.trash_bin(self, center + Vector3(rng.randf_range(-40, 40), 0, rng.randf_range(-40, 40)), rng)
-		if rng.randf() < 0.35:
-			CityDetail.shed(self, center + Vector3(rng.randf_range(-34, 34), 0, rng.randf_range(-34, 34)), rng.randf_range(0.0, TAU), rng)
-		if rng.randf() < 0.3:
-			CityDetail.puddle(self, center + Vector3(rng.randf_range(-30, 30), 0.02, rng.randf_range(-30, 30)), rng)
+			CityDetail.dumpster_area(props, center + Vector3(rng.randf_range(-40, 40), 0, rng.randf_range(-40, 40)), rng.randf_range(0.0, TAU), rng)
 		if rng.randf() < 0.4:
-			CityDetail.kiosk(self, center + Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30)), rng.randf_range(0.0, TAU))
+			CityDetail.hydrant(props, center + Vector3(rng.randf_range(-46, 46), 0, rng.randf_range(-46, 46)))
+		if rng.randf() < 0.5:
+			CityDetail.sign_post(props, center + Vector3(rng.randf_range(-48, 48), 0, rng.randf_range(-48, 48)), rng.randf_range(0.0, TAU))
+		if rng.randf() < 0.35:
+			CityDetail.rubble_pile(props, center + Vector3(rng.randf_range(-44, 44), 0, rng.randf_range(-44, 44)), rng)
+		# бурьян у стен и бордюров, листва, провода между домами
+		for i in range(rng.randi_range(7, 14)):
+			CityDetail.weeds(props, center + Vector3(rng.randf_range(-58, 58), 0, rng.randf_range(-58, 58)), rng)
+		for i in range(rng.randi_range(2, 5)):
+			CityDetail.leaf_pile(props, center + Vector3(rng.randf_range(-52, 52), 0, rng.randf_range(-52, 52)), rng)
+
+	if zone == "residential" or zone == "center":
+		if rng.randf() < 0.6:
+			CityDetail.playground(props, center + Vector3(rng.randf_range(-26, 26), 0, rng.randf_range(-26, 26)), rng.randf_range(0.0, TAU), rng)
+		if rng.randf() < 0.55:
+			CityDetail.laundry(props, center + Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30)), rng.randf_range(0.0, TAU), rng)
+		if rng.randf() < 0.65:
+			CityDetail.trash_bin(props, center + Vector3(rng.randf_range(-40, 40), 0, rng.randf_range(-40, 40)), rng)
+		if rng.randf() < 0.4:
+			CityDetail.shed(props, center + Vector3(rng.randf_range(-34, 34), 0, rng.randf_range(-34, 34)), rng.randf_range(0.0, TAU), rng)
+		if rng.randf() < 0.45:
+			CityDetail.puddle(props, center + Vector3(rng.randf_range(-30, 30), 0.02, rng.randf_range(-30, 30)), rng)
+		if rng.randf() < 0.45:
+			CityDetail.kiosk(props, center + Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30)), rng.randf_range(0.0, TAU))
+		if rng.randf() < 0.3:
+			CityDetail.garage_row(props, center + Vector3(rng.randf_range(-40, 40), 0, rng.randf_range(-40, 40)), rng.randf_range(0.0, TAU), rng, 3)
+
+	if zone == "industrial":
+		if rng.randf() < 0.7:
+			CityDetail.garage_row(props, center + Vector3(rng.randf_range(-40, 40), 0, rng.randf_range(-40, 40)), rng.randf_range(0.0, TAU), rng, 4)
+		CityDetail.dumpster_area(props, center + Vector3(rng.randf_range(-36, 36), 0, rng.randf_range(-36, 36)), rng.randf_range(0.0, TAU), rng)
+
 	if zone == "private":
 		for i in range(rng.randi_range(1, 3)):
-			CityDetail.woodpile(self, center + Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60)), rng.randf_range(0.0, TAU), rng)
+			CityDetail.woodpile(props, center + Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60)), rng.randf_range(0.0, TAU), rng)
+		if rng.randf() < 0.6:
+			CityDetail.garden_bed(props, center + Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(-50, 50)), rng.randf_range(0.0, TAU), rng)
+		if rng.randf() < 0.35:
+			CityDetail.well(props, center + Vector3(rng.randf_range(-46, 46), 0, rng.randf_range(-46, 46)))
+		if rng.randf() < 0.4:
+			CityDetail.garage_row(props, center + Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(-50, 50)), rng.randf_range(0.0, TAU), rng, 2)
+
+	MeshBatcher.merge_static(props, 5)
 
 
 func _fill_center(center: Vector3) -> void:
@@ -350,19 +493,32 @@ func _fill_center(center: Vector3) -> void:
 	var count := rng.randi_range(2, 3)
 	for i in range(count):
 		var offset := Vector3(-55.0 + i * 55.0, 0, rng.randf_range(-20, 20))
-		var w := rng.randf_range(38, 52)
-		var d := rng.randf_range(13, 17)
-		var floors: int = [3, 4, 5, 5, 2][rng.randi() % 5]
-		_make_house(center + offset, w, d, floors, table, {"facade": "panel"})
+		var w := rng.randf_range(38, 54)
+		var d := rng.randf_range(13, 18)
+		var floors: int = [3, 4, 5, 5, 6, 2][rng.randi() % 6]
+		if rng.randf() < 0.3:
+			floors = rng.randi_range(7, 9)
+		var facade := "panel"
+		match rng.randi() % 3:
+			0:
+				facade = "brick"
+			1:
+				facade = "plaster"
+		_make_house(center + offset, w, d, floors, table, {"facade": facade})
 	_make_cars(center)
 
 
 func _fill_residential(center: Vector3) -> void:
+	var facades := ["brick", "panel", "plaster"]
 	var count := rng.randi_range(2, 3)
 	for i in range(count):
 		var offset := Vector3(rng.randf_range(-55, 55), 0, -45.0 + i * 45.0)
-		_make_house(center + offset, rng.randf_range(26, 36), rng.randf_range(12, 15),
-			rng.randi_range(2, 3), "apartments", {"facade": "brick"})
+		var facade: String = facades[rng.randi() % facades.size()]
+		var floors := rng.randi_range(2, 4)
+		if facade == "panel":
+			floors = rng.randi_range(4, 5)
+		_make_house(center + offset, rng.randf_range(26, 38), rng.randf_range(12, 15),
+			floors, "apartments", {"facade": facade})
 	_make_cars(center)
 
 
@@ -450,6 +606,9 @@ func _deco_cylinder(pos: Vector3, radius: float, height: float, mat: Material) -
 
 
 func _solid(body: Node3D, center: Vector3, size: Vector3, mat: Material) -> void:
+	if _no_collide:
+		_deco_box_at(body, size, center, mat)
+		return
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
@@ -500,7 +659,7 @@ func _segment(body: Node3D, wall_center: Vector3, dir: Vector3, from: float, to:
 
 ## Стена с настоящими проёмами: окна, двери, выбитые и забитые стёкла.
 func _wall_with_windows(body: Node3D, wall_center: Vector3, dir: Vector3, length: float, height: float,
-		thickness: float, mat: Material, openings: Array, frame_mat: Material) -> void:
+		thickness: float, mat: Material, openings: Array, frame_mat: Material, base_y: float = 0.0) -> void:
 	var sorted := openings.duplicate()
 	sorted.sort_custom(func(a, b): return float(a.get("pos", 0.0)) < float(b.get("pos", 0.0)))
 	var cursor := -length * 0.5
@@ -511,18 +670,18 @@ func _wall_with_windows(body: Node3D, wall_center: Vector3, dir: Vector3, length
 		var start := maxf(op_pos - op_w * 0.5, cursor)
 		var end := minf(op_pos + op_w * 0.5, half)
 		if start > cursor + 0.01:
-			_segment(body, wall_center, dir, cursor, start, 0.0, height, thickness, mat)
+			_segment(body, wall_center, dir, cursor, start, base_y, base_y + height, thickness, mat)
 		var sill := float(op.get("sill", 0.9))
 		var top := float(op.get("top", 2.2))
 		if sill > 0.01:
-			_segment(body, wall_center, dir, start, end, 0.0, sill, thickness, mat)
+			_segment(body, wall_center, dir, start, end, base_y, base_y + sill, thickness, mat)
 		if height - top > 0.01:
-			_segment(body, wall_center, dir, start, end, top, height, thickness, mat)
-		_window_fill(body, wall_center, dir, op_pos, op_w, sill, top, thickness, frame_mat,
+			_segment(body, wall_center, dir, start, end, base_y + top, base_y + height, thickness, mat)
+		_window_fill(body, wall_center, dir, op_pos, op_w, base_y + sill, base_y + top, thickness, frame_mat,
 			String(op.get("glass", "clear")), bool(op.get("door", false)))
 		cursor = maxf(cursor, end)
 	if cursor < half - 0.01:
-		_segment(body, wall_center, dir, cursor, half, 0.0, height, thickness, mat)
+		_segment(body, wall_center, dir, cursor, half, base_y, base_y + height, thickness, mat)
 
 
 func _window_fill(body: Node3D, wall_center: Vector3, dir: Vector3, pos: float, width: float,
@@ -555,14 +714,24 @@ func _window_fill(body: Node3D, wall_center: Vector3, dir: Vector3, pos: float, 
 		# дверной проём оставляем открытым: рама есть, двери нет
 		return
 
-	if _detail == "low":
+	if _detail == "low" or _win_detail == "plain":
 		var plain := Vector3(0.05, h - bar * 2.0, width - bar * 2.0)
 		if absf(dir.x) > 0.5:
 			plain = Vector3(width - bar * 2.0, h - bar * 2.0, 0.05)
 		var kind_mat: Material = TextureLib.glass(false, true)
 		if glass_kind == "boarded":
 			kind_mat = TextureLib.wood(true)
-		_deco_box_at(body, plain, mid, kind_mat)
+		elif glass_kind == "dark":
+			kind_mat = CityDetail.dark_mat()
+		if rng.randf() < 0.06:
+			kind_mat = TextureLib.emissive(Color(0.85, 0.68, 0.42), 0.55)
+		var plain_mesh := _deco_box_at(body, plain, mid, kind_mat)
+		plain_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# подоконник снаружи
+		var plain_sill := Vector3(thickness * 1.9, 0.08, width + 0.24)
+		if absf(dir.x) > 0.5:
+			plain_sill = Vector3(width + 0.24, 0.08, thickness * 1.9)
+		_deco_box_at(body, plain_sill, wall_center + dir * pos + Vector3(0, sill + 0.04, 0), TextureLib.concrete(2))
 		return
 
 	# переплёт
@@ -663,6 +832,7 @@ func _make_house(center: Vector3, w: float, d: float, floors: int, table: String
 	root.add_child(body)
 
 	_detail = _detail_at(center)
+	_win_detail = "full" if _detail == "high" else "plain"
 	var spacing := 6.4
 	if _detail == "high":
 		spacing = 5.0
@@ -707,14 +877,43 @@ func _make_house(center: Vector3, w: float, d: float, floors: int, table: String
 	_wall_with_windows(body, Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, h, t, wall_mat, left, frame_mat)
 	_wall_with_windows(body, Vector3(w * 0.5, 0, 0), Vector3(0, 0, 1), d, h, t, wall_mat, right, frame_mat)
 
-	# верхние этажи — объём с окнами на фасадах
+	# верхние этажи
 	if floors > 1:
-		for f in range(1, floors):
-			var y := h + (f - 1) * 3.0
-			_deco_box_at(root, Vector3(w, 3.0, d), Vector3(0, y + 1.5, 0), wall_mat)
-			if _detail != "low":
-				_facade_windows(root, w, d, y + 1.6, frame_mat, facade)
+		if _detail == "low":
+			# дальние дома: просто объём, детали тонут в тумане
+			for f in range(1, floors):
+				_deco_box_at(root, Vector3(w, 3.0, d), Vector3(0, h + (f - 1) * 3.0 + 1.5, 0), wall_mat)
+		else:
+			# настоящие проёмы по всем этажам: окно — это дыра в стене, а не наклейка
+			_no_collide = true
+			var up_spacing := spacing * 1.3
+			for f in range(1, floors):
+				var fy := h + (f - 1) * 3.0
+				# плита перекрытия
+				_deco_box_at(root, Vector3(w + 0.28, 0.26, d + 0.28), Vector3(0, fy + 2.88, 0), TextureLib.concrete(1))
+				# тёмная сердцевина: за окнами читается комната, а не сквозной просвет
+				var core := _deco_box_at(root, Vector3(w - 1.2, 2.7, d - 1.2), Vector3(0, fy + 1.4, 0), CityDetail.dark_mat())
+				core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var op_front := _wall_openings(w, false, 0.0, up_spacing)
+				var op_back := _wall_openings(w, false, 0.0, up_spacing)
+				var op_left: Array = []
+				var op_right: Array = []
+				if _detail == "high":
+					op_left = _wall_openings(d, false, 0.0, up_spacing)
+					op_right = _wall_openings(d, false, 0.0, up_spacing)
+				_wall_with_windows(root, Vector3(0, 0, d * 0.5), Vector3(1, 0, 0), w, 3.0, t, wall_mat, op_front, frame_mat, fy)
+				_wall_with_windows(root, Vector3(0, 0, -d * 0.5), Vector3(1, 0, 0), w, 3.0, t, wall_mat, op_back, frame_mat, fy)
+				_wall_with_windows(root, Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, 3.0, t, wall_mat, op_left, frame_mat, fy)
+				_wall_with_windows(root, Vector3(w * 0.5, 0, 0), Vector3(0, 0, 1), d, 3.0, t, wall_mat, op_right, frame_mat, fy)
+				# балкон/лоджия с этого этажа
+				if _detail == "high" and rng.randf() < 0.55:
+					var bx := -w * 0.22 if rng.randf() < 0.5 else w * 0.22
+					CityDetail.balcony(root, Vector3(bx, fy + 0.06, d * 0.5 + 0.05), 3.4, true)
+			_no_collide = false
 		_deco_box_at(root, Vector3(w + 0.6, 0.5, d + 0.6), Vector3(0, h + (floors - 1) * 3.0 + 0.25, 0), TextureLib.roof())
+		# чердачный люк
+		if _detail != "low":
+			_deco_box_at(root, Vector3(1.1, 0.5, 1.1), Vector3(w * 0.28, h + (floors - 1) * 3.0 + 0.6, -d * 0.22), TextureLib.metal(true))
 
 	# панельные швы
 	if facade == "panel":
@@ -790,23 +989,74 @@ func _make_house(center: Vector3, w: float, d: float, floors: int, table: String
 		var sign_mat: Material = TextureLib.emissive(Color(0.6, 0.72, 0.55), 0.6)
 		_deco_box_at(root, Vector3(4.4, 0.9, 0.16), Vector3(door_offset, 2.55, d * 0.5 + 0.5), sign_mat)
 
-	# балконы
-	if floors >= 2 and _detail != "low":
-		for f in range(1, floors):
-			if rng.randf() > 0.6:
-				continue
-			var count := 1 if w < 34.0 else 2
-			for i in range(count):
-				var bx := -w * 0.24 + float(i) * w * 0.48
-				CityDetail.balcony(root, Vector3(bx, h + float(f - 1) * 3.0 + 0.06, d * 0.5 + 0.05), 3.2, true)
-			CityDetail.ac_unit(root, Vector3(w * 0.42, h + float(f - 1) * 3.0 + 1.4, d * 0.5 + 0.1), true)
-
-	# крыша: вентиляция, антенны, тарелки
+	# кондиционеры и тарелки на фасаде
 	if _detail != "low":
-		CityDetail.roof_clutter(root, w, d, h + float(maxi(floors - 1, 0)) * 3.0 + 0.5, rng)
+		for f in range(1, floors):
+			if rng.randf() < 0.55:
+				CityDetail.ac_unit(root, Vector3(w * 0.42, h + float(f - 1) * 3.0 + 1.4, d * 0.5 + 0.1), true)
+			if rng.randf() < 0.12:
+				var dish := _deco_cylinder_at(root, Vector3(-w * 0.38, h + float(f - 1) * 3.0 + 2.1, d * 0.5 + 0.25),
+					0.42, 0.1, TextureLib.metal(false))
+				dish.rotation = Vector3(1.2, 0.0, 0.0)
+
+	# крыша: вентиляция, антенны, тарелки, бак с водой, труба
+	if _detail != "low":
+		var roof_y := h + float(maxi(floors - 1, 0)) * 3.0 + 0.5
+		CityDetail.roof_clutter(root, w, d, roof_y, rng)
+		if rng.randf() < 0.45:
+			CityDetail.water_tower(root, Vector3(rng.randf_range(-w * 0.3, w * 0.3), roof_y, rng.randf_range(-d * 0.25, d * 0.25)))
+		if facade == "brick" and rng.randf() < 0.6:
+			CityDetail.chimney(root, Vector3(w * 0.35, roof_y, d * 0.3), rng.randf_range(1.6, 3.4), 0.8)
 
 	# подъезд с козырьком и лампочкой
 	CityDetail.entrance_porch(root, Vector3(door_offset, 0.0, d * 0.5), 2.6, rng.randf() < 0.42)
+
+	# подвальные окошки у самой земли с решётками
+	if _detail != "low":
+		for i in range(rng.randi_range(2, 3)):
+			var bxp := rng.randf_range(-w * 0.42, w * 0.42)
+			var basement := _deco_box_at(root, Vector3(0.9, 0.46, 0.12), Vector3(bxp, 0.42, d * 0.5 + 0.16), CityDetail.dark_mat())
+			basement.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for k in range(3):
+				_deco_box_at(root, Vector3(0.86, 0.04, 0.06), Vector3(bxp, 0.27 + float(k) * 0.15, d * 0.5 + 0.23), TextureLib.metal(true))
+
+	# витрины магазина, маркиза, реклама
+	if table == "supermarket":
+		var vw := 3.2
+		for i in range(2):
+			var vx := door_offset + (1.0 if i == 0 else -1.0) * (vw * 0.72)
+			_deco_box_at(root, Vector3(vw, 1.9, 0.1), Vector3(vx, 1.55, d * 0.5 + 0.05), CityDetail.dark_mat())
+			var shop_pane := _deco_box_at(root, Vector3(vw - 0.3, 1.6, 0.06), Vector3(vx, 1.55, d * 0.5 + 0.12),
+				TextureLib.emissive(Color(0.55, 0.6, 0.5), 0.3))
+			shop_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_deco_box_at(root, Vector3(vw, 0.12, 0.16), Vector3(vx, 2.55, d * 0.5 + 0.1), TextureLib.metal(true))
+			_deco_box_at(root, Vector3(vw, 0.12, 0.16), Vector3(vx, 0.55, d * 0.5 + 0.1), TextureLib.metal(true))
+		CityDetail.awning(root, Vector3(door_offset, 0.0, d * 0.5), 5.2, 0.0)
+
+	# почтовые ящики и домофон
+	if _detail != "low" and floors >= 2:
+		_deco_box_at(root, Vector3(0.95, 0.6, 0.16), Vector3(door_offset + 1.6, 1.32, d * 0.5 + 0.22), TextureLib.metal(false))
+		for k in range(4):
+			_deco_box_at(root, Vector3(0.18, 0.16, 0.03),
+				Vector3(door_offset + 1.32 + float(k % 2) * 0.26, 1.46 - float(k >> 1) * 0.24, d * 0.5 + 0.31),
+				TextureLib.metal(true))
+		_deco_box_at(root, Vector3(0.14, 0.26, 0.06), Vector3(door_offset + 2.2, 1.4, d * 0.5 + 0.2),
+			TextureLib.emissive(Color(0.62, 0.64, 0.5), 0.25))
+
+	# плющ по стене, выцветшие объявления, надписи
+	if _detail != "low":
+		if rng.randf() < 0.32:
+			var vine: Material = TextureLib.foliage(Color(0.22, 0.3, 0.16))
+			for i in range(rng.randi_range(5, 10)):
+				_deco_box_at(root, Vector3(rng.randf_range(0.5, 1.3), rng.randf_range(0.5, 1.1), 0.06),
+					Vector3(rng.randf_range(-w * 0.45, w * 0.45), rng.randf_range(0.5, 2.9), d * 0.5 + 0.04),
+					vine, Vector3(0, 0, rng.randf_range(-0.25, 0.25)))
+		var poster_colors: Array = [Color(0.6, 0.56, 0.44), Color(0.45, 0.36, 0.32), Color(0.4, 0.44, 0.42)]
+		for i in range(rng.randi_range(1, 3)):
+			_deco_box_at(root, Vector3(rng.randf_range(0.4, 0.7), rng.randf_range(0.5, 0.9), 0.03),
+				Vector3(rng.randf_range(-w * 0.42, w * 0.42), rng.randf_range(1.0, 2.2), d * 0.5 + 0.035),
+				TextureLib.fabric(poster_colors[rng.randi() % poster_colors.size()]),
+				Vector3(0, 0, rng.randf_range(-0.12, 0.12)))
 
 	# пол здания: другой звук шагов
 	_floor_rects.append(Rect2(center.x - w * 0.5, center.z - d * 0.5, w, d))
@@ -983,21 +1233,53 @@ func _make_wreck(pos: Vector3) -> void:
 	root.position = pos
 	root.rotation.y = rng.randf_range(0, TAU)
 	add_child(root)
-	var paint := TextureLib.fabric(Color(0.35, 0.12, 0.1).lerp(Color(0.2, 0.22, 0.25), rng.randf()))
-	_deco_box_at(root, Vector3(4.2, 0.75, 1.8), Vector3(0, 0.65, 0), paint)
-	_deco_box_at(root, Vector3(2.2, 0.65, 1.7), Vector3(-0.2, 1.3, 0), TextureLib.glass(false, true))
+	var burnt := rng.randf() < 0.3
+	var paint: Material = TextureLib.fabric(Color(0.12, 0.11, 0.1)) if burnt else \
+		TextureLib.fabric(Color(0.35, 0.12, 0.1).lerp(Color(0.2, 0.22, 0.25), rng.randf()))
+	var glass_mat: Material = TextureLib.glass(true) if not burnt else CityDetail.dark_mat()
+	# кузов, капот, багажник
+	_deco_box_at(root, Vector3(4.3, 0.62, 1.82), Vector3(0, 0.62, 0), paint)
+	_deco_box_at(root, Vector3(1.3, 0.22, 1.72), Vector3(-1.55, 0.98, 0), paint, Vector3(0, 0, -0.06))
+	_deco_box_at(root, Vector3(1.1, 0.2, 1.72), Vector3(1.6, 0.97, 0), paint, Vector3(0, 0, 0.04))
+	# кабина со стёклами
+	_deco_box_at(root, Vector3(2.3, 0.68, 1.74), Vector3(-0.15, 1.28, 0), paint)
+	_deco_box_at(root, Vector3(1.9, 0.55, 1.6), Vector3(-0.15, 1.3, 0), glass_mat)
+	_deco_box_at(root, Vector3(2.4, 0.06, 1.78), Vector3(-0.15, 1.66, 0), paint)
+	# двери: иногда распахнуты
+	for side in [-1.0, 1.0]:
+		if rng.randf() < 0.4:
+			_deco_box_at(root, Vector3(1.0, 0.62, 0.06), Vector3(-0.3, 1.0, side * 0.96), paint, Vector3(0, side * rng.randf_range(0.5, 1.2), 0))
+		else:
+			_deco_box_at(root, Vector3(1.0, 0.6, 0.05), Vector3(-0.3, 1.0, side * 0.92), paint)
+	# фары, номер, бамперы
+	for side in [-1.0, 1.0]:
+		_deco_box_at(root, Vector3(0.06, 0.16, 0.34), Vector3(-2.16, 0.78, side * 0.62),
+			TextureLib.emissive(Color(0.7, 0.68, 0.6), 0.2) if not burnt else CityDetail.dark_mat())
+	_deco_box_at(root, Vector3(4.4, 0.12, 0.16), Vector3(0, 0.42, -0.94), TextureLib.metal(true))
+	_deco_box_at(root, Vector3(4.4, 0.12, 0.16), Vector3(0, 0.42, 0.94), TextureLib.metal(true))
+	# колёса: часть снята
 	for wx in [-1.4, 1.4]:
 		for wz in [-0.85, 0.85]:
+			if rng.randf() < 0.22:
+				continue
 			var wheel := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()
 			cyl.top_radius = 0.34
 			cyl.bottom_radius = 0.34
 			cyl.height = 0.24
+			cyl.radial_segments = 10
 			wheel.mesh = cyl
 			wheel.material_override = TextureLib.metal(true)
 			wheel.position = Vector3(wx, 0.34, wz)
 			wheel.rotation.z = PI * 0.5
 			root.add_child(wheel)
+	# осыпь стекла и обломков рядом
+	for i in range(rng.randi_range(3, 8)):
+		var shard := _deco_box_at(root, Vector3(rng.randf_range(0.06, 0.2), 0.02, rng.randf_range(0.06, 0.18)),
+			Vector3(rng.randf_range(-3.0, 3.0), 0.03, rng.randf_range(-2.2, 2.2)),
+			TextureLib.glass(true), Vector3(0, rng.randf_range(0, TAU), 0))
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	MeshBatcher.merge_static(root, 4)
 
 
 func _rubble(center: Vector3, radius: float, count: int) -> void:
