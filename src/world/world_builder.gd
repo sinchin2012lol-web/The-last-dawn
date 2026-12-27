@@ -989,7 +989,7 @@ func _build_school() -> void:
 	var pos := Vector3(0, 0, 0)
 	_make_house(pos, 62.0, 20.0, 3, "school",
 		{"facade": "brick", "label": "ШКОЛА № 1", "light": true, "loot": 5})
-	_deco_box(self, Vector3(28.0, 0.1, 18.0), pos + Vector3(0, 0.06, 26.0), TextureLib.asphalt())
+	_deco_box_at(self, Vector3(28.0, 0.1, 18.0), pos + Vector3(0, 0.06, 26.0), TextureLib.asphalt())
 	# баскетбольное кольцо и флагшток
 	_deco_cylinder(pos + Vector3(-10.0, 0, 30.0), 0.12, 3.4, TextureLib.metal(true))
 	_deco_box_at(self, Vector3(0.1, 0.7, 1.8), pos + Vector3(-10.0, 3.2, 30.9), TextureLib.wood(true))
@@ -1026,11 +1026,11 @@ func _build_market() -> void:
 	var frame := TextureLib.metal(true)
 	for i in range(4):
 		var stall := pos + Vector3(-36.0 + i * 24.0, 0, 0)
-		_deco_box(self, Vector3(14.0, 0.12, 9.0), stall + Vector3(0, 2.6, 0), roof)
+		_deco_box_at(self, Vector3(14.0, 0.12, 9.0), stall + Vector3(0, 2.6, 0), roof)
 		for dx in [-6.4, 6.4]:
 			for dz in [-3.8, 3.8]:
 				_deco_cylinder(stall + Vector3(dx, 0, dz), 0.1, 2.6, frame)
-		_deco_box(self, Vector3(11.0, 0.9, 2.2), stall + Vector3(0, 0.45, 0), TextureLib.wood(true))
+		_deco_box_at(self, Vector3(11.0, 0.9, 2.2), stall + Vector3(0, 0.45, 0), TextureLib.wood(true))
 		_spawn_container(stall + Vector3(0, 0, 3.4), "supermarket")
 		_spawn_container(stall + Vector3(3.2, 0, -3.2), "private")
 	_make_wreck(pos + Vector3(10, 0, 22))
@@ -1047,8 +1047,8 @@ func _build_supermarket() -> void:
 	_deco_box_at(self, Vector3(12.0, 1.6, 0.3), pos + Vector3(0, 3.4, 12.2), sign_mat)
 	for i in range(3):
 		var cart := pos + Vector3(-8.0 + i * 5.0, 0, 16.0)
-		_deco_box(self, Vector3(0.9, 0.5, 0.6), cart + Vector3(0, 0.5, 0), TextureLib.metal(true))
-		_deco_box(self, Vector3(1.1, 0.06, 0.7), cart + Vector3(0, 1.05, 0), TextureLib.metal(true))
+		_deco_box_at(self, Vector3(0.9, 0.5, 0.6), cart + Vector3(0, 0.5, 0), TextureLib.metal(true))
+		_deco_box_at(self, Vector3(1.1, 0.06, 0.7), cart + Vector3(0, 1.05, 0), TextureLib.metal(true))
 	_landmark("Магазин", pos, "shop")
 
 
@@ -1056,8 +1056,8 @@ func _build_sports() -> void:
 	var pos := Vector3(0, 0, 200)
 	_make_house(pos, 50.0, 30.0, 2, "school",
 		{"facade": "concrete", "label": "ФОК «ЗВЁЗДНЫЙ»", "light": true, "loot": 4})
-	_deco_box(self, Vector3(26.0, 0.08, 16.0), pos + Vector3(36, 0.05, 0), TextureLib.fabric(Color(0.18, 0.32, 0.42)))
-	_deco_box(self, Vector3(0.12, 2.0, 16.0), pos + Vector3(23.0, 1.0, 0), TextureLib.metal(true))
+	_deco_box_at(self, Vector3(26.0, 0.08, 16.0), pos + Vector3(36, 0.05, 0), TextureLib.fabric(Color(0.18, 0.32, 0.42)))
+	_deco_box_at(self, Vector3(0.12, 2.0, 16.0), pos + Vector3(23.0, 1.0, 0), TextureLib.metal(true))
 	_landmark("ФОК «Звёздный»", pos, "sport")
 
 
@@ -1070,7 +1070,7 @@ func _build_distillery() -> void:
 	for i in range(4):
 		_deco_cylinder(pos + Vector3(26.0 + (i % 2) * 12.0, 0, 24.0 + (i / 2) * 12.0), 4.2, 11.0, TextureLib.metal(true))
 	_deco_cylinder(pos + Vector3(-30.0, 0, 36.0), 1.8, 30.0, TextureLib.brick())
-	_deco_box(self, Vector3(2.0, 1.0, 2.0), pos + Vector3(-30.0, 30.4, 36.0), TextureLib.concrete(3))
+	_deco_box_at(self, Vector3(2.0, 1.0, 2.0), pos + Vector3(-30.0, 30.4, 36.0), TextureLib.concrete(3))
 	_rubble(pos + Vector3(20, 0, -30), 14.0, 7)
 	_make_fence(pos + Vector3(0, 0, 8), 90.0, 90.0)
 
@@ -1089,9 +1089,9 @@ func _build_elevator() -> void:
 	body.collision_mask = 0
 	add_child(body)
 	_solid(body, pos + Vector3(22.0, 16.0, 0.0), Vector3(12.0, 32.0, 12.0), TextureLib.concrete(3))
-	_deco_box(self, Vector3(30.0, 2.0, 3.0), pos + Vector3(6.0, 30.0, 0.0), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(12.0)))
-	_deco_box(self, Vector3(34.0, 0.6, 0.6), pos + Vector3(6.0, 24.0, 1.8), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(12.0)))
-	_deco_box(self, Vector3(26.0, 0.2, 18.0), pos + Vector3(24.0, 0.1, 22.0), TextureLib.asphalt())
+	_deco_box_at(self, Vector3(30.0, 2.0, 3.0), pos + Vector3(6.0, 30.0, 0.0), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(12.0)))
+	_deco_box_at(self, Vector3(34.0, 0.6, 0.6), pos + Vector3(6.0, 24.0, 1.8), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(12.0)))
+	_deco_box_at(self, Vector3(26.0, 0.2, 18.0), pos + Vector3(24.0, 0.1, 22.0), TextureLib.asphalt())
 	_make_wreck(pos + Vector3(-34, 0, 26))
 	_fire_at(pos + Vector3(-40, 0, -34), 2.4)
 
@@ -1101,32 +1101,32 @@ func _build_bus_station() -> void:
 	_landmark("Автовокзал", pos, "bus", false, true)
 	_make_house(pos, 34.0, 16.0, 1, "school",
 		{"facade": "plaster", "label": "АВТОВОКЗАЛ", "loot": 3})
-	_deco_box(self, Vector3(20.0, 0.12, 8.0), pos + Vector3(0, 3.2, 14.0), TextureLib.roof())
+	_deco_box_at(self, Vector3(20.0, 0.12, 8.0), pos + Vector3(0, 3.2, 14.0), TextureLib.roof())
 	for dx in [-8.0, 8.0]:
 		_deco_cylinder(pos + Vector3(dx, 0, 14.0), 0.14, 3.2, TextureLib.metal(true))
 	_make_wreck(pos + Vector3(-14, 0, 26))
-	_deco_box(self, Vector3(0.2, 0.9, 3.4), pos + Vector3(6.0, 3.6, 8.4), TextureLib.emissive(Color(0.2, 0.45, 0.85), 0.9))
+	_deco_box_at(self, Vector3(0.2, 0.9, 3.4), pos + Vector3(6.0, 3.6, 8.4), TextureLib.emissive(Color(0.2, 0.45, 0.85), 0.9))
 
 
 func _build_stadium() -> void:
 	var pos := Vector3(400, 0, 200)
 	_landmark("Стадион", pos, "stadium", false, true)
-	_deco_box(self, Vector3(120.0, 0.1, 76.0), pos + Vector3(0, 0.06, 0), TextureLib.grass())
-	_deco_box(self, Vector3(74.0, 0.02, 40.0), pos + Vector3(0, 0.13, 0), TextureLib.grass())
+	_deco_box_at(self, Vector3(120.0, 0.1, 76.0), pos + Vector3(0, 0.06, 0), TextureLib.grass())
+	_deco_box_at(self, Vector3(74.0, 0.02, 40.0), pos + Vector3(0, 0.13, 0), TextureLib.grass())
 	var paint := TextureLib.window_frame(true)
 	for dx in [-37.0, 37.0]:
-		_deco_box(self, Vector3(0.2, 0.02, 40.0), pos + Vector3(dx, 0.15, 0), paint)
-	_deco_box(self, Vector3(74.0, 0.02, 0.2), pos + Vector3(0, 0.15, -20.0), paint)
-	_deco_box(self, Vector3(74.0, 0.02, 0.2), pos + Vector3(0, 0.15, 20.0), paint)
+		_deco_box_at(self, Vector3(0.2, 0.02, 40.0), pos + Vector3(dx, 0.15, 0), paint)
+	_deco_box_at(self, Vector3(74.0, 0.02, 0.2), pos + Vector3(0, 0.15, -20.0), paint)
+	_deco_box_at(self, Vector3(74.0, 0.02, 0.2), pos + Vector3(0, 0.15, 20.0), paint)
 	# ворота
 	for dz in [-20.0, 20.0]:
 		for dx in [-37.5, 37.5]:
 			_deco_cylinder(pos + Vector3(dx, 0, dz), 0.12, 2.4, paint)
-		_deco_box(self, Vector3(0.12, 0.12, 7.3), pos + Vector3(-37.5, 2.3, dz), paint)
+		_deco_box_at(self, Vector3(0.12, 0.12, 7.3), pos + Vector3(-37.5, 2.3, dz), paint)
 	# трибуна
-	_deco_box(self, Vector3(9.0, 1.0, 60.0), pos + Vector3(-46.0, 0.5, 0), TextureLib.concrete(2))
-	_deco_box(self, Vector3(9.0, 1.0, 60.0), pos + Vector3(-46.0, 1.4, 0), TextureLib.concrete(2))
-	_deco_box(self, Vector3(9.0, 1.0, 60.0), pos + Vector3(-46.0, 2.3, 0), TextureLib.concrete(2))
+	_deco_box_at(self, Vector3(9.0, 1.0, 60.0), pos + Vector3(-46.0, 0.5, 0), TextureLib.concrete(2))
+	_deco_box_at(self, Vector3(9.0, 1.0, 60.0), pos + Vector3(-46.0, 1.4, 0), TextureLib.concrete(2))
+	_deco_box_at(self, Vector3(9.0, 1.0, 60.0), pos + Vector3(-46.0, 2.3, 0), TextureLib.concrete(2))
 
 
 func _build_graph_park() -> void:
@@ -1140,15 +1140,15 @@ func _build_graph_park() -> void:
 	pond.material_override = TextureLib.water()
 	pond.position = pos + Vector3(-14.0, -0.28, 14.0)
 	add_child(pond)
-	_deco_box(self, Vector3(80.0, 0.5, 52.0), pos + Vector3(-14.0, -0.5, 14.0), TextureLib.ground())
+	_deco_box_at(self, Vector3(80.0, 0.5, 52.0), pos + Vector3(-14.0, -0.5, 14.0), TextureLib.ground())
 	# ротонда
 	var rotunda := pos + Vector3(26.0, 0, -18.0)
-	_deco_box(self, Vector3(13.0, 0.4, 13.0), rotunda + Vector3(0, 0.2, 0), TextureLib.concrete(1))
+	_deco_box_at(self, Vector3(13.0, 0.4, 13.0), rotunda + Vector3(0, 0.2, 0), TextureLib.concrete(1))
 	var col_mat := TextureLib.plaster(0)
 	for i in range(8):
 		var a := TAU * float(i) / 8.0
 		_deco_cylinder(rotunda + Vector3(cos(a) * 5.2, 0.4, sin(a) * 5.2), 0.36, 4.6, col_mat)
-	_deco_box(self, Vector3(13.0, 0.5, 13.0), rotunda + Vector3(0, 5.0, 0), TextureLib.plaster(1))
+	_deco_box_at(self, Vector3(13.0, 0.5, 13.0), rotunda + Vector3(0, 5.0, 0), TextureLib.plaster(1))
 	var cap := MeshInstance3D.new()
 	var sph := SphereMesh.new()
 	sph.radius = 7.0
@@ -1161,8 +1161,8 @@ func _build_graph_park() -> void:
 		_make_tree(pos + Vector3(rng.randf_range(-70, 70), 0, rng.randf_range(-70, 70)))
 	for i in range(3):
 		_make_bench(pos + Vector3(-30.0 + i * 24.0, 0, -30.0))
-	_deco_box(self, Vector3(90.0, 0.08, 5.0), pos + Vector3(0, 0.04, -6.0), TextureLib.sidewalk())
-	_deco_box(self, Vector3(5.0, 0.08, 70.0), pos + Vector3(6.0, 0.04, 10.0), TextureLib.sidewalk())
+	_deco_box_at(self, Vector3(90.0, 0.08, 5.0), pos + Vector3(0, 0.04, -6.0), TextureLib.sidewalk())
+	_deco_box_at(self, Vector3(5.0, 0.08, 70.0), pos + Vector3(6.0, 0.04, 10.0), TextureLib.sidewalk())
 
 
 func _build_white_church() -> void:
@@ -1218,7 +1218,7 @@ func _build_arbat() -> void:
 		for side in [-1.0, 1.0]:
 			var p := Vector3(100.0 + side * 11.0, 0, z + side * 6.0)
 			_deco_cylinder(p, 0.09, 4.2, lamp_mat)
-			_deco_box(self, Vector3(0.6, 0.24, 0.6), p + Vector3(0, 4.3, 0), glow)
+			_deco_box_at(self, Vector3(0.6, 0.24, 0.6), p + Vector3(0, 4.3, 0), glow)
 			var lamp := OmniLight3D.new()
 			lamp.light_color = Color(1.0, 0.85, 0.6)
 			lamp.light_energy = 0.55
@@ -1246,8 +1246,8 @@ func _build_su25() -> void:
 	var pos := Vector3(-782, 0, 120)
 	_landmark("Памятник Су-25", pos, "memorial")
 	var base := TextureLib.concrete(2)
-	_deco_box(self, Vector3(16.0, 0.5, 12.0), pos + Vector3(0, 0.25, 0), base)
-	_deco_box(self, Vector3(10.0, 3.0, 3.0), pos + Vector3(0, 2.0, 0), base)
+	_deco_box_at(self, Vector3(16.0, 0.5, 12.0), pos + Vector3(0, 0.25, 0), base)
+	_deco_box_at(self, Vector3(10.0, 3.0, 3.0), pos + Vector3(0, 2.0, 0), base)
 	# фюзеляж
 	var fus := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
@@ -1260,10 +1260,10 @@ func _build_su25() -> void:
 	fus.rotation.z = PI * 0.5
 	add_child(fus)
 	# крылья
-	_deco_box(self, Vector3(4.0, 0.3, 12.0), pos + Vector3(0.6, 6.0, 0), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(-4)))
-	_deco_box(self, Vector3(3.0, 0.25, 5.0), pos + Vector3(-6.6, 6.6, 0), TextureLib.metal(true))
-	_deco_box(self, Vector3(0.3, 3.0, 4.0), pos + Vector3(-7.0, 7.6, 0), TextureLib.metal(true))
-	_deco_box(self, Vector3(2.4, 0.5, 5.0), pos + Vector3(7.2, 6.0, 0), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(-8)))
+	_deco_box_at(self, Vector3(4.0, 0.3, 12.0), pos + Vector3(0.6, 6.0, 0), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(-4)))
+	_deco_box_at(self, Vector3(3.0, 0.25, 5.0), pos + Vector3(-6.6, 6.6, 0), TextureLib.metal(true))
+	_deco_box_at(self, Vector3(0.3, 3.0, 4.0), pos + Vector3(-7.0, 7.6, 0), TextureLib.metal(true))
+	_deco_box_at(self, Vector3(2.4, 0.5, 5.0), pos + Vector3(7.2, 6.0, 0), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(-8)))
 
 
 func _build_victory_forest() -> void:
@@ -1274,19 +1274,19 @@ func _build_victory_forest() -> void:
 		_make_tree(base + Vector3(rng.randf_range(-120, 120), 0, rng.randf_range(-120, 120)))
 	for i in range(24):
 		var a := TAU * float(i) / 24.0
-		_deco_box(self, Vector3(6.0, 0.06, 3.0), base + Vector3(cos(a) * 70.0, 0.03, sin(a) * 70.0), TextureLib.asphalt(), Vector3(0, -a, 0))
+		_deco_box_at(self, Vector3(6.0, 0.06, 3.0), base + Vector3(cos(a) * 70.0, 0.03, sin(a) * 70.0), TextureLib.asphalt(), Vector3(0, -a, 0))
 
 
 func _build_station() -> void:
 	var pos := Vector3(420, 0, 800)
 	_landmark("Ж/д станция", pos, "station")
 	# платформа
-	_deco_box(self, Vector3(220.0, 1.1, 9.0), Vector3(430.0, 0.55, 762.0), TextureLib.concrete(2))
+	_deco_box_at(self, Vector3(220.0, 1.1, 9.0), Vector3(430.0, 0.55, 762.0), TextureLib.concrete(2))
 	# рельсы
 	for z in [772.0, 783.0]:
-		_deco_box(self, Vector3(HALF * 1.9, 0.18, 0.14), Vector3(0, 0.2, z), TextureLib.metal(true))
+		_deco_box_at(self, Vector3(HALF * 1.9, 0.18, 0.14), Vector3(0, 0.2, z), TextureLib.metal(true))
 		for i in range(40):
-			_deco_box(self, Vector3(1.4, 0.12, 2.8), Vector3(-760.0 + i * 40.0, 0.1, z + 5.5), TextureLib.wood(true))
+			_deco_box_at(self, Vector3(1.4, 0.12, 2.8), Vector3(-760.0 + i * 40.0, 0.1, z + 5.5), TextureLib.wood(true))
 	# здание вокзала
 	_make_house(pos, 40.0, 16.0, 1, "school",
 		{"facade": "plaster", "label": "СТАНЦИЯ БУТУРЛИНОВКА", "loot": 3})
@@ -1452,7 +1452,7 @@ func _build_spawn_house() -> void:
 	_deco_box_at(root, Vector3(5.0, 0.18, 2.4), Vector3(12.0, 2.7, d * 0.5 + 1.2), TextureLib.concrete(2))
 	_make_bench(center + Vector3(4.0, 0, 9.5))
 	_spawn_container(center + Vector3(19.0, 0, 10.0), "ruins", "trash")
-	_deco_box(self, Vector3(3.0, 0.06, 22.0), center + Vector3(12.0, 0.03, 16.0), TextureLib.sidewalk())
+	_deco_box_at(self, Vector3(3.0, 0.06, 22.0), center + Vector3(12.0, 0.03, 16.0), TextureLib.sidewalk())
 	_make_tree(center + Vector3(-12, 0, 12))
 	_make_tree(center + Vector3(24, 0, -6))
 
@@ -1476,8 +1476,8 @@ func _build_dog_yard() -> void:
 	body.collision_mask = 0
 	add_child(body)
 	_solid(body, kennel + Vector3(0, 0.6, 0), Vector3(1.8, 1.2, 1.4), TextureLib.wood(true))
-	_deco_box(self, Vector3(2.2, 0.2, 1.8), kennel + Vector3(0, 1.3, 0), TextureLib.roof())
-	_deco_box(self, Vector3(0.8, 0.8, 0.05), kennel + Vector3(0, 0.5, 0.72), TextureLib.wood(false))
+	_deco_box_at(self, Vector3(2.2, 0.2, 1.8), kennel + Vector3(0, 1.3, 0), TextureLib.roof())
+	_deco_box_at(self, Vector3(0.8, 0.8, 0.05), kennel + Vector3(0, 0.5, 0.72), TextureLib.wood(false))
 	# миска
 	_deco_cylinder(kennel + Vector3(-1.6, 0, 0.8), 0.22, 0.12, TextureLib.metal(false))
 	dog_point = center + Vector3(6.0, 0.2, 8.0)
@@ -1521,7 +1521,7 @@ func _build_river_bridge() -> void:
 		for i in range(9):
 			_deco_cylinder(Vector3(x + side * 6.6, 0.7, -924.0 + i * 16.5), 0.28, 1.0, TextureLib.concrete(2))
 	for i in range(4):
-		_deco_box(self, Vector3(3.4, 4.6, 1.4), Vector3(x - 6.0 + i * 4.0, -2.3, -880.0), TextureLib.concrete(3))
+		_deco_box_at(self, Vector3(3.4, 4.6, 1.4), Vector3(x - 6.0 + i * 4.0, -2.3, -880.0), TextureLib.concrete(3))
 	evac_point = Vector3(x, 1.2, -884.0)
 	_landmark("Мост эвакуации", evac_point, "evac", true)
 	safe_zones.append({"pos": evac_point, "radius": 18.0})
@@ -1529,10 +1529,10 @@ func _build_river_bridge() -> void:
 
 func _build_railway() -> void:
 	for z in [772.0, 783.0]:
-		_deco_box(self, Vector3(HALF * 2.2, 0.5, 3.4), Vector3(0, 0.05, z + 5.5), TextureLib.ground())
+		_deco_box_at(self, Vector3(HALF * 2.2, 0.5, 3.4), Vector3(0, 0.05, z + 5.5), TextureLib.ground())
 		for i in range(46):
 			var x := -860.0 + i * 38.0
-			_deco_box(self, Vector3(1.5, 0.14, 2.8), Vector3(x, 0.16, z + 5.5), TextureLib.wood(true))
+			_deco_box_at(self, Vector3(1.5, 0.14, 2.8), Vector3(x, 0.16, z + 5.5), TextureLib.wood(true))
 
 
 # =====================================================================

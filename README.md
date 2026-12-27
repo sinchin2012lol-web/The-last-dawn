@@ -17,12 +17,12 @@
 
 Готовая сборка `.exe` собирается автоматически на GitHub Actions и лежит в релизах:
 
-**[→ Скачать сборку v0.2.0 (Windows x64)](https://github.com/sinchin2012lol-web/c-/releases/tag/v0.2.0)**
+**[→ Скачать сборку v0.2.0 (Windows x64)](https://github.com/sinchin2012lol-web/The-last-dawn/releases/tag/v0.2.0)**
 
 В релизе два файла:
 
-- [`Posledniy-Rassvet-0.2-win64.zip`](https://github.com/sinchin2012lol-web/c-/releases/download/v0.2.0/Posledniy-Rassvet-0.2-win64.zip) — архив (рекомендуется);
-- [`Posledniy-Rassvet-0.2-win64.exe`](https://github.com/sinchin2012lol-web/c-/releases/download/v0.2.0/Posledniy-Rassvet-0.2-win64.exe) — тот же билд одним файлом.
+- [`Posledniy-Rassvet-0.2-win64.zip`](https://github.com/sinchin2012lol-web/The-last-dawn/releases/download/v0.2.0/Posledniy-Rassvet-0.2-win64.zip) — архив (рекомендуется);
+- [`Posledniy-Rassvet-0.2-win64.exe`](https://github.com/sinchin2012lol-web/The-last-dawn/releases/download/v0.2.0/Posledniy-Rassvet-0.2-win64.exe) — тот же билд одним файлом.
 
 Сборка собирается автоматически в GitHub Actions из этого репозитория,
 поэтому `.exe` всегда соответствует коду в ветке.
