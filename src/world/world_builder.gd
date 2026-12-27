@@ -1020,6 +1020,27 @@ func _make_house(center: Vector3, w: float, d: float, floors: int, table: String
 			for k in range(3):
 				_deco_box_at(root, Vector3(0.86, 0.04, 0.06), Vector3(bxp, 0.27 + float(k) * 0.15, d * 0.5 + 0.23), TextureLib.metal(true))
 
+	# вывески: у магазина — всегда, у жилых — иногда
+	if _detail != "low":
+		if table == "supermarket":
+			_wall_sign(root, "ПРОДУКТЫ", Vector3(door_offset, 3.05, d * 0.5 + 0.62), 0.0, 0.013,
+				Color(1.0, 0.86, 0.5))
+		elif rng.randf() < 0.3:
+			var names: Array = ["АПТЕКА", "ХЛЕБ", "РЕМОНТ", "ПАРИКМАХЕРСКАЯ"]
+			_wall_sign(root, String(names[rng.randi() % names.size()]), Vector3(door_offset, 3.0, d * 0.5 + 0.55), 0.0, 0.011,
+				Color(0.85, 0.9, 0.82))
+		_wall_sign(root, "%d" % (1 + rng.randi() % 60), Vector3(door_offset - 2.1, 1.75, d * 0.5 + 0.24), 0.0, 0.008,
+			Color(0.92, 0.9, 0.84))
+
+	# граффити у первого этажа
+	if _detail == "high" and rng.randf() < 0.4:
+		var spray: Array = [Color(0.7, 0.25, 0.28), Color(0.3, 0.55, 0.65), Color(0.75, 0.7, 0.3), Color(0.4, 0.4, 0.45)]
+		for i in range(rng.randi_range(2, 4)):
+			_deco_box_at(root, Vector3(rng.randf_range(0.8, 2.0), rng.randf_range(0.5, 1.1), 0.04),
+				Vector3(rng.randf_range(-w * 0.4, w * 0.4), rng.randf_range(0.6, 2.2), d * 0.5 + 0.03),
+				TextureLib.fabric(spray[rng.randi() % spray.size()]),
+				Vector3(0, 0, rng.randf_range(-0.3, 0.3)))
+
 	# витрины магазина, маркиза, реклама
 	if table == "supermarket":
 		var vw := 3.2
@@ -2137,6 +2158,24 @@ func _fire_at(pos: Vector3, size: float) -> void:
 
 func _landmark(title: String, pos: Vector3, kind: String, hidden: bool = false, zone: bool = false) -> void:
 	landmarks.append({"name": title, "pos": pos, "kind": kind, "hidden": hidden, "zone": zone})
+
+
+## Плоская надпись на стене (вывеска, номер дома, объявление).
+func _wall_sign(parent: Node3D, text: String, pos: Vector3, rot_y: float, px: float = 0.01,
+		color: Color = Color(0.95, 0.92, 0.85)) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 96
+	label.pixel_size = px
+	label.position = pos
+	label.rotation.y = rot_y
+	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	label.modulate = color
+	label.outline_size = 10
+	label.outline_modulate = Color(0.06, 0.05, 0.05)
+	label.double_sided = false
+	label.no_depth_test = false
+	parent.add_child(label)
 
 
 func _make_label(text: String, pos: Vector3, kind: String = "concrete") -> void:
