@@ -41,9 +41,11 @@ static func _collect(node: Node, root: Node3D, groups: Dictionary) -> void:
 				continue
 			if mi.mesh.get_surface_count() != 1:
 				continue
+			# склеиваем только примитивы одного класса: у них одинаковый формат вершин
+			if not (mi.mesh is PrimitiveMesh):
+				continue
 			var mat: Material = mi.material_override
-			# формат вершин в ключе: нельзя склеивать меши с разным набором атрибутов
-			var key := "%d|%d" % [mat.get_instance_id(), mi.mesh.surface_get_format(0)]
+			var key := "%d|%s" % [mat.get_instance_id(), mi.mesh.get_class()]
 			var list: Array = groups.get(key, [])
 			list.append({
 				"node": mi,
