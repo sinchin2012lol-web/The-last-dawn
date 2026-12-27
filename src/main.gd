@@ -662,6 +662,17 @@ func _run_smoke_test() -> void:
 	print("SMOKE: мир построен, контейнеров=%d, огней=%d, ориентиров=%d" % [
 		world.containers.size(), world.fires.size(), world.landmarks.size()])
 
+	# 0. механики 0.2.1: фонарик, подвал, лампы, скулёж
+	player.call("_toggle_flashlight")
+	print("SMOKE: фонарик=%s, заряд=%.0f%%, ламп в мире=%d" % [
+		str(player.flash_on), player.battery, get_tree().get_nodes_in_group("lamps").size()])
+	player.teleport(Vector3(150.0, -1.5, 136.0))
+	await get_tree().create_timer(0.9).timeout
+	print("SMOKE: подвал, высота игрока=%.2f" % player.global_position.y)
+	dog.call("_play_whine")
+	player.teleport(world.spawn_point)
+	await get_tree().create_timer(0.3).timeout
+
 	# 1. сюжетный диалог (как в настоящей игре)
 	smoke_mode = false
 	story.start()
@@ -720,6 +731,7 @@ func _run_smoke_test() -> void:
 	await get_tree().create_timer(0.2).timeout
 
 	# 8. убежище: материалы, обустройство, улучшение, сон
+	GameState.inventory.clear()  # проверяем убежище, а не лимит веса
 	for material in [["planks", 12], ["nails", 12], ["cloth", 6], ["scrap", 10], ["wood", 10], ["rope", 4]]:
 		GameState.add_item(String(material[0]), int(material[1]), true)
 	if not world.shelter_sites.is_empty():

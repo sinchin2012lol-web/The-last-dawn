@@ -18,6 +18,10 @@ var _timer := 0.0
 var _burst := 0.0
 
 
+func _ready() -> void:
+	add_to_group("lamps")
+
+
 func setup(p_mode: int, p_color: Color, p_energy: float, p_range: float = 9.0) -> void:
 	mode = p_mode
 	glow_color = p_color
