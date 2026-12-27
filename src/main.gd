@@ -540,8 +540,10 @@ func _handle_escape() -> void:
 
 
 func _smoke_requested() -> bool:
+	if OS.get_environment("LAST_DAWN_SMOKE") == "1":
+		return true
 	var args := OS.get_cmdline_args()
-	if args.has("--smoke"):
+	if args.has("--smoke") or args.has("smoke"):
 		return true
 	return OS.get_cmdline_user_args().has("--smoke")
 
@@ -551,7 +553,12 @@ func _smoke_requested() -> bool:
 func _run_smoke_test() -> void:
 	print("SMOKE: старт")
 	GameState.flags["intro_seen"] = true
+	var watchdog := get_tree().create_timer(120.0)
+	watchdog.timeout.connect(func() -> void:
+		printerr("SMOKE: таймаут автотеста")
+		get_tree().quit(2))
 	_start_new_game("normal")
+	print("SMOKE: новая игра создана")
 	await get_tree().create_timer(2.0).timeout
 	print("SMOKE: мир построен, контейнеров=%d, огней=%d, ориентиров=%d" % [
 		world.containers.size(), world.fires.size(), world.landmarks.size()])
@@ -559,6 +566,7 @@ func _run_smoke_test() -> void:
 	if container != null:
 		container.take_contents()
 		print("SMOKE: обыскан %s" % container.search_id)
+	print("SMOKE: интерфейс создан")
 	GameState.add_item("pistol", 1, true)
 	GameState.add_item("ammo_9mm", 8, true)
 	GameState.add_item("dog_food", 2, true)
