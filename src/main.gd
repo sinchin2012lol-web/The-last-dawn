@@ -43,7 +43,7 @@ func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	print("«Последний рассвет» 0.1 — главное меню готово")
+	print("«Последний рассвет» 0.2 — главное меню готово")
 	if _smoke_requested():
 		smoke_mode = true
 		call_deferred("_run_smoke_test")
@@ -55,37 +55,85 @@ func _ready() -> void:
 
 func _setup_environment() -> void:
 	sky_material = ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.2, 0.27, 0.4)
-	sky_material.sky_horizon_color = Color(0.55, 0.55, 0.55)
-	sky_material.ground_bottom_color = Color(0.05, 0.05, 0.05)
-	sky_material.sun_angle_max = 20.0
-	sky_material.sun_curve = 0.12
+	sky_material.sky_top_color = Color(0.15, 0.21, 0.33)
+	sky_material.sky_horizon_color = Color(0.63, 0.55, 0.49)
+	sky_material.sky_curve = 0.16
+	sky_material.sky_energy_multiplier = 1.05
+	sky_material.ground_bottom_color = Color(0.035, 0.035, 0.04)
+	sky_material.ground_horizon_color = Color(0.34, 0.31, 0.29)
+	sky_material.ground_curve = 0.05
+	sky_material.sun_angle_max = 26.0
+	sky_material.sun_curve = 0.09
+	sky_material.use_debanding = true
 
 	var sky := Sky.new()
 	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
 
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.75
+	env.ambient_light_sky_contribution = 0.82
+	env.ambient_light_energy = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.0
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.02
+	env.tonemap_white = 6.0
+
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.08
-	env.glow_hdr_threshold = 1.1
+	env.glow_intensity = 0.55
+	env.glow_strength = 1.05
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 0.95
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+
 	env.ssao_enabled = true
-	env.ssao_radius = 1.4
-	env.ssao_intensity = 1.6
+	env.ssao_radius = 1.25
+	env.ssao_intensity = 2.1
+	env.ssao_power = 1.7
+	env.ssao_detail = 0.85
+	env.ssao_horizon = 0.06
+	env.ssao_sharpness = 0.98
+	env.ssao_light_affect = 0.22
+	env.ssao_ao_channel_affect = 0.35
+
+	env.ssil_enabled = true
+	env.ssil_radius = 5.0
+	env.ssil_intensity = 0.9
+	env.ssil_sharpness = 0.96
+	env.ssil_normal_rejection = 1.0
+
+	env.ssr_enabled = true
+	env.ssr_max_steps = 40
+	env.ssr_fade_in = 0.12
+	env.ssr_fade_out = 2.4
+	env.ssr_depth_tolerance = 0.35
+
 	env.fog_enabled = true
-	env.fog_density = 0.004
-	env.fog_light_color = Color(0.45, 0.48, 0.52)
-	env.fog_sky_affect = 0.6
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_density = 0.0042
+	env.fog_light_color = Color(0.52, 0.53, 0.56)
+	env.fog_light_energy = 0.9
+	env.fog_sun_scatter = 0.22
+	env.fog_aerial_perspective = 0.35
+	env.fog_sky_affect = 0.55
+	env.fog_height = 1.0
+	env.fog_height_density = 0.02
+
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.014
+	env.volumetric_fog_albedo = Color(0.82, 0.84, 0.88)
+	env.volumetric_fog_emission = Color(0.02, 0.025, 0.03)
+	env.volumetric_fog_gi_inject = 0.5
+	env.volumetric_fog_anisotropy = 0.25
+	env.volumetric_fog_length = 110.0
+	env.volumetric_fog_ambient_inject = 0.35
+
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.05
-	env.adjustment_saturation = 0.88
+	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 0.94
 
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -94,9 +142,17 @@ func _setup_environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 140.0
-	sun.shadow_bias = 0.04
+	sun.directional_shadow_max_distance = 220.0
+	sun.directional_shadow_split_1 = 0.06
+	sun.directional_shadow_split_2 = 0.18
+	sun.directional_shadow_split_3 = 0.44
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_fade_start = 0.85
+	sun.shadow_bias = 0.028
+	sun.shadow_normal_bias = 1.4
+	sun.shadow_blur = 1.2
 	sun.light_energy = 1.0
+	sun.light_angular_distance = 0.6
 	add_child(sun)
 
 	moon = DirectionalLight3D.new()
@@ -104,6 +160,36 @@ func _setup_environment() -> void:
 	moon.light_energy = 0.0
 	moon.light_color = Color(0.55, 0.65, 0.9)
 	add_child(moon)
+
+	apply_graphics_quality()
+
+
+## Качество графики из настроек: сглаживание, тени, постобработка.
+func apply_graphics_quality() -> void:
+	var quality := GameState.graphics_quality
+	var vp := get_viewport()
+	if vp != null:
+		match quality:
+			0:
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			1:
+				vp.msaa_3d = Viewport.MSAA_2X
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+			_:
+				vp.msaa_3d = Viewport.MSAA_4X
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	if env == null:
+		return
+	env.ssao_enabled = quality > 0
+	env.ssil_enabled = quality > 1
+	env.ssr_enabled = quality > 1
+	env.glow_enabled = quality > 0
+	env.volumetric_fog_enabled = quality > 0
+	env.volumetric_fog_density = 0.018 if quality > 1 else 0.009
+	env.adjustment_enabled = true
+	if sun != null:
+		sun.shadow_blur = 1.2 if quality > 0 else 0.0
 
 
 func _setup_systems() -> void:
@@ -167,6 +253,7 @@ func _connect_signals() -> void:
 	menu.new_game_requested.connect(_start_new_game)
 	menu.continue_requested.connect(_continue_game)
 	menu.quit_requested.connect(_quit_game)
+	menu.settings_changed.connect(_on_settings_changed)
 
 	inventory_ui.closed.connect(func() -> void: _close_modal())
 	map_ui.closed.connect(func() -> void: _close_modal())
@@ -257,7 +344,17 @@ func _teardown_world() -> void:
 	trader = null
 
 
+## Настройки поменяли в меню: применяем графику и угол обзора без перезапуска.
+func _on_settings_changed() -> void:
+	apply_graphics_quality()
+	if player != null and is_instance_valid(player) and player.camera != null:
+		player.camera.fov = GameState.fov
+
+
 func _enter_game() -> void:
+	apply_graphics_quality()
+	if player != null and is_instance_valid(player) and player.camera != null:
+		player.camera.fov = GameState.fov
 	screen = Screen.GAME
 	modal = ""
 	get_tree().paused = false

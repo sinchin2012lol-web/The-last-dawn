@@ -7,18 +7,6 @@ signal closed()
 const MAP_SIZE := 720.0
 const WORLD_SPAN := 2000.0
 
-const DISTRICTS := [
-	{"name": "Парк", "bx": 0, "bx2": 3, "bz": 0, "bz2": 3, "color": Color(0.18, 0.3, 0.2)},
-	{"name": "Больница", "bx": 6, "bx2": 8, "bz": 0, "bz2": 3, "color": Color(0.5, 0.3, 0.3)},
-	{"name": "Завод", "bx": 10, "bx2": 15, "bz": 0, "bz2": 3, "color": Color(0.35, 0.3, 0.26)},
-	{"name": "Школа", "bx": 0, "bx2": 4, "bz": 4, "bz2": 9, "color": Color(0.32, 0.34, 0.42)},
-	{"name": "Многоэтажки", "bx": 5, "bx2": 9, "bz": 4, "bz2": 8, "color": Color(0.28, 0.28, 0.3)},
-	{"name": "Супермаркет", "bx": 10, "bx2": 15, "bz": 4, "bz2": 8, "color": Color(0.42, 0.36, 0.2)},
-	{"name": "Метро", "bx": 7, "bx2": 9, "bz": 9, "bz2": 10, "color": Color(0.24, 0.34, 0.4)},
-	{"name": "Полиция", "bx": 10, "bx2": 15, "bz": 9, "bz2": 15, "color": Color(0.3, 0.3, 0.42)},
-	{"name": "Частный сектор", "bx": 0, "bx2": 6, "bz": 10, "bz2": 15, "color": Color(0.3, 0.26, 0.22)},
-]
-
 var player: Player
 var world: WorldBuilder
 var _canvas: Control
@@ -65,7 +53,7 @@ func _ready() -> void:
 	column.add_child(_canvas)
 
 	var legend := UITheme.label(
-		"○ ты   ·   ■ убежище   ·   ★ собака   ·   ✚ больница   ·   ⛟ эвакуация   ·   серые линии — улицы",
+		"○ ты   ·   ★ собака   ·   ■ убежище   ·   ✚ больница   ·   ⛟ мост эвакуации   ·   серые линии — улицы Бутурлиновки",
 		14, UITheme.DIM)
 	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(legend)
@@ -100,47 +88,96 @@ func _world_to_map(pos: Vector3) -> Vector2:
 	return Vector2(clampf(x, 0.0, MAP_SIZE), clampf(y, 0.0, MAP_SIZE))
 
 
-func _block_rect(bx: int, bz: int, bx2: int, bz2: int) -> Rect2:
-	var step := MAP_SIZE / 16.0
-	return Rect2(Vector2(bx * step, bz * step), Vector2((bx2 - bx + 1) * step, (bz2 - bz + 1) * step))
+func _w2m(x: float, z: float) -> Vector2:
+	return _world_to_map(Vector3(x, 0.0, z))
+
+
+func _rect_world(x0: float, z0: float, x1: float, z1: float) -> Rect2:
+	var a := _w2m(x0, z0)
+	var b := _w2m(x1, z1)
+	return Rect2(a, b - a)
 
 
 func _draw_map() -> void:
 	var font := ThemeDB.fallback_font
-	_canvas.draw_rect(Rect2(0, 0, MAP_SIZE, MAP_SIZE), Color(0.09, 0.09, 0.095))
-	var step := MAP_SIZE / 16.0
-	for i in range(17):
-		var p := i * step
-		_canvas.draw_line(Vector2(p, 0), Vector2(p, MAP_SIZE), Color(0.16, 0.16, 0.17), 1.5)
-		_canvas.draw_line(Vector2(0, p), Vector2(MAP_SIZE, p), Color(0.16, 0.16, 0.17), 1.5)
+	_canvas.draw_rect(Rect2(0, 0, MAP_SIZE, MAP_SIZE), Color(0.07, 0.073, 0.078))
 
-	for district in DISTRICTS:
-		var rect := _block_rect(int(district["bx"]), int(district["bz"]), int(district["bx2"]), int(district["bz2"]))
-		var color: Color = district["color"]
-		_canvas.draw_rect(rect, Color(color.r, color.g, color.b, 0.55))
-		_canvas.draw_rect(rect, Color(color.r + 0.15, color.g + 0.15, color.b + 0.15, 0.5), false, 1.0)
-		_canvas.draw_string(font, rect.position + Vector2(8, 20), String(district["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.83, 0.78, 0.85))
+	# кварталы города
+	_canvas.draw_rect(_rect_world(-715, -715, 715, 715), Color(0.125, 0.125, 0.13))
+	_canvas.draw_rect(_rect_world(-715, 260, -255, 715), Color(0.155, 0.135, 0.105))  # частный сектор
+	_canvas.draw_rect(_rect_world(-715, -715, -255, -255), Color(0.14, 0.125, 0.1))
+	_canvas.draw_rect(_rect_world(-255, 495, 715, 715), Color(0.15, 0.13, 0.105))
+	_canvas.draw_rect(_rect_world(425, -715, 715, 715), Color(0.135, 0.13, 0.12))  # промзона
+	_canvas.draw_rect(_rect_world(-255, -255, 255, 255), Color(0.165, 0.15, 0.135))  # центр
+	_canvas.draw_rect(_rect_world(-715, 300, -455, 500), Color(0.115, 0.175, 0.125))  # парк
+	_canvas.draw_rect(_rect_world(640, -740, 900, -500), Color(0.105, 0.16, 0.115))  # Лес Победы
 
+	# река Осередь и мост
+	_canvas.draw_rect(_rect_world(-1000, -915, 1000, -805), Color(0.13, 0.2, 0.26))
+	_canvas.draw_rect(_rect_world(-310, -915, -290, -805), Color(0.62, 0.55, 0.42))
+
+	# железная дорога и станция
+	_canvas.draw_rect(_rect_world(-1000, 770, 1000, 790), Color(0.28, 0.26, 0.24))
+	_canvas.draw_rect(_rect_world(330, 740, 540, 800), Color(0.22, 0.21, 0.2))
+
+	# улицы
+	var street_color := Color(0.3, 0.29, 0.28)
+	for street in WorldBuilder.STREETS_X:
+		var x := float(street["x"])
+		var a := _w2m(x, -715.0)
+		var b := _w2m(x, 715.0)
+		_canvas.draw_line(a, b, street_color, 4.0)
+		_canvas.draw_set_transform(a + Vector2(4.0, 8.0), PI * 0.5, Vector2.ONE)
+		_canvas.draw_string(font, Vector2.ZERO, String(street["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.72, 0.7, 0.66, 0.75))
+		_canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for street in WorldBuilder.STREETS_Z:
+		var z := float(street["z"])
+		var a := _w2m(-715.0, z)
+		var b := _w2m(715.0, z)
+		_canvas.draw_line(a, b, street_color, 4.0)
+		_canvas.draw_string(font, a + Vector2(4.0, -5.0), String(street["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.72, 0.7, 0.66, 0.75))
+
+	# ориентиры
 	if world != null:
 		for lm in world.landmarks:
 			if bool(lm.get("hidden", false)):
 				continue
-			var pos := _world_to_map(lm.get("pos", Vector3.ZERO))
 			var kind := String(lm.get("kind", ""))
+			if kind == "home":
+				continue
+			var pos := _world_to_map(lm.get("pos", Vector3.ZERO))
 			var color := Color(0.9, 0.85, 0.7)
 			match kind:
 				"hospital":
 					color = Color(0.9, 0.45, 0.45)
 				"evac":
 					color = Color(0.4, 0.85, 0.95)
-				"metro":
-					color = Color(0.5, 0.75, 0.95)
 				"shelter":
 					color = Color(0.6, 0.9, 0.6)
 				"dog":
-					color = Color(0.85, 0.7, 0.45)
+					color = Color(0.9, 0.72, 0.42)
+				"church":
+					color = Color(0.85, 0.8, 0.62)
+				"factory":
+					color = Color(0.7, 0.6, 0.45)
+				"market":
+					color = Color(0.85, 0.7, 0.35)
+				"station":
+					color = Color(0.75, 0.75, 0.7)
+				"park":
+					color = Color(0.55, 0.8, 0.55)
+				"memorial":
+					color = Color(0.95, 0.65, 0.45)
+				"home":
+					color = Color(0.95, 0.9, 0.6)
 			_canvas.draw_circle(pos, 4.0, color)
-			_canvas.draw_string(font, pos + Vector2(7, 4), String(lm.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
+			_canvas.draw_circle(pos, 6.5, Color(color.r, color.g, color.b, 0.25))
+			_canvas.draw_string(font, pos + Vector2(8, 4), String(lm.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+
+	# дом игрока
+	if world != null:
+		var home := _world_to_map(world.home_point)
+		_canvas.draw_rect(Rect2(home - Vector2(5, 5), Vector2(10, 10)), Color(0.95, 0.9, 0.6, 0.85), false, 2.0)
 
 	if bool(GameState.shelter["found"]):
 		var sp := _world_to_map(GameState.shelter["position"])
@@ -149,13 +186,15 @@ func _draw_map() -> void:
 	var dog := get_tree().get_first_node_in_group("dog")
 	if dog != null and is_instance_valid(dog) and bool(GameState.dog["met"]):
 		var dp := _world_to_map(dog.global_position)
-		_canvas.draw_circle(dp, 4.0, Color(0.85, 0.7, 0.45))
+		_canvas.draw_circle(dp, 4.0, Color(0.9, 0.72, 0.42))
 
 	if player != null and is_instance_valid(player):
 		var pp := _world_to_map(player.global_position)
-		_canvas.draw_circle(pp, 5.0, Color(0.98, 0.9, 0.55))
+		_canvas.draw_circle(pp, 5.5, Color(0.98, 0.9, 0.55))
 		var forward := -player.global_transform.basis.z
 		var dir := Vector2(forward.x, forward.z).normalized()
-		_canvas.draw_line(pp, pp + dir * 14.0, Color(0.98, 0.9, 0.55), 2.0)
+		_canvas.draw_line(pp, pp + dir * 16.0, Color(0.98, 0.9, 0.55), 2.0)
 
+	# рамка и север
 	_canvas.draw_rect(Rect2(0, 0, MAP_SIZE, MAP_SIZE), Color(0.62, 0.55, 0.42, 0.8), false, 2.0)
+	_canvas.draw_string(font, Vector2(MAP_SIZE * 0.5 - 6.0, 20.0), "С", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.85, 0.8, 0.7))

@@ -1,48 +1,66 @@
 extends Node3D
 class_name WorldBuilder
-## Процедурный город: ~4 км², девять районов, разрушенные дома,
-## подъезды, в которые можно войти, развалины и тайники.
+## Бутурлиновка (Воронежская область) после катастрофы.
+##
+## Карта — стилизованная, но узнаваемая: площадь Воли со Спасо-Преображенским
+## собором и РДК «Октябрь», улицы Ленина, Красная, Дорожная и переулок 9 Января,
+## райбольница, школа, рынок, ЛВЗ, элеватор, станция, парк «Графский»,
+## река Осередь с мостом и частный сектор с садами.
+##
+## Дома строятся с настоящими оконными проёмами: рама, переплёт, стекло,
+## выбитые и забитые досками окна.
 
-const WORLD_HALF := 1000.0
-const BLOCKS := 16
-const BLOCK_SIZE := 125.0
-const ROAD_WIDTH := 13.0
-const WALL_H := 3.4
+const HALF := 900.0
+const ROAD_W := 14.0
+const SIDEWALK := 3.5
+const WALL_H := 3.1
+const OUTER_BLOCK := 200.0
 
-## Куда что стоит. bx/bz — индексы кварталов (0..15).
-const LANDMARKS := [
-	{"id": "park", "name": "Парк", "bx": 2, "bz": 2, "table": "park"},
-	{"id": "hospital", "name": "Больница", "bx": 7, "bz": 2, "table": "hospital"},
-	{"id": "factory", "name": "Завод", "bx": 12, "bz": 2, "table": "factory"},
-	{"id": "school", "name": "Школа", "bx": 2, "bz": 7, "table": "school"},
-	{"id": "home", "name": "Твой дом", "bx": 6, "bz": 6, "table": "apartments"},
-	{"id": "supermarket", "name": "Супермаркет", "bx": 11, "bz": 6, "table": "supermarket"},
-	{"id": "metro", "name": "Метро", "bx": 8, "bz": 9, "table": "metro"},
-	{"id": "police", "name": "Полицейский участок", "bx": 12, "bz": 10, "table": "police"},
-	{"id": "dog_yard", "name": "Двор", "bx": 5, "bz": 10, "table": "private"},
-	{"id": "shelter", "name": "Разрушенный дом", "bx": 4, "bz": 12, "table": "private"},
+## Вертикальные улицы (север — юг).
+const STREETS_X := [
+	{"x": -700.0, "name": "ул. Карла Маркса"},
+	{"x": -500.0, "name": "ул. Комсомольская"},
+	{"x": -300.0, "name": "ул. Ленина"},
+	{"x": -100.0, "name": "ул. Красная"},
+	{"x": 100.0, "name": "пер. 9 Января"},
+	{"x": 300.0, "name": "ул. Блинова"},
+	{"x": 500.0, "name": "ул. Октябрьская"},
+	{"x": 700.0, "name": "ул. Заводская"},
+]
+
+## Горизонтальные улицы (запад — восток).
+const STREETS_Z := [
+	{"z": -700.0, "name": "ул. Мира"},
+	{"z": -500.0, "name": "ул. Советская"},
+	{"z": -300.0, "name": "ул. Первомайская"},
+	{"z": -100.0, "name": "ул. Воли"},
+	{"z": 100.0, "name": "ул. Дорожная"},
+	{"z": 300.0, "name": "ул. Победы"},
+	{"z": 500.0, "name": "ул. Гагарина"},
+	{"z": 700.0, "name": "ул. Железнодорожная"},
 ]
 
 var world_seed: int = 0
 var rng := RandomNumberGenerator.new()
+
 var containers: Array = []
 var fires: Array = []
 var landmarks: Array = []
 var shelter_sites: Array = []
 var safe_zones: Array = []
-var spawn_point := Vector3(0, 1.4, 40)
-var dog_point := Vector3(-312, 1.2, 312)
-var trader_point := Vector3(62, 1.2, 187)
-var evac_point := Vector3(0, 1.2, -958)
-var home_point := Vector3.ZERO
+
+var spawn_point := Vector3(100, 1.4, 160)
+var dog_point := Vector3(-500, 1.2, 400)
+var trader_point := Vector3(-180, 1.2, 215)
+var evac_point := Vector3(-300, 1.2, -828)
+var home_point := Vector3(100, 0, 160)
 
 var _index := 0
-var _mats: Dictionary = {}
-var _concrete: Array = []
+var _detail := "normal"
 
 
 # =====================================================================
-#  Построение мира
+#  Построение
 # =====================================================================
 
 func build(value: int) -> void:
@@ -55,28 +73,19 @@ func build(value: int) -> void:
 	shelter_sites.clear()
 	safe_zones.clear()
 	_index = 0
-	_mats.clear()
-	_make_materials()
 
 	_build_ground()
-	_build_roads()
+	_build_river()
+	_build_streets()
+	_build_outskirts()
 	_build_borders()
-
-	var landmark_blocks: Dictionary = {}
-	for lm in LANDMARKS:
-		landmark_blocks["%d_%d" % [int(lm["bx"]), int(lm["bz"])]] = lm
-
-	for bz in range(BLOCKS):
-		for bx in range(BLOCKS):
-			var key := "%d_%d" % [bx, bz]
-			if landmark_blocks.has(key):
-				_build_landmark(landmark_blocks[key])
-			else:
-				_build_block(bx, bz)
-
-	_build_evac()
+	_build_landmarks()
+	_build_town()
+	_build_river_bridge()
+	_build_spawn_house()
 	_build_dog_yard()
 	_build_shelter_house()
+	_build_railway()
 
 
 func _clear() -> void:
@@ -85,36 +94,8 @@ func _clear() -> void:
 		child.queue_free()
 
 
-func _make_materials() -> void:
-	_concrete.clear()
-	var shades := [
-		Color(0.36, 0.36, 0.36), Color(0.31, 0.31, 0.32),
-		Color(0.4, 0.38, 0.35), Color(0.28, 0.29, 0.31),
-	]
-	for i in range(shades.size()):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = shades[i]
-		m.roughness = 0.95
-		_concrete.append(m)
-
-
-func _mat(key: String, color: Color, roughness: float = 0.95, metallic: float = 0.0) -> StandardMaterial3D:
-	if _mats.has(key):
-		return _mats[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = roughness
-	m.metallic = metallic
-	_mats[key] = m
-	return m
-
-
-func _concrete_mat() -> StandardMaterial3D:
-	return _concrete[rng.randi() % _concrete.size()]
-
-
 # =====================================================================
-#  Земля, дороги, границы
+#  Земля, река, улицы
 # =====================================================================
 
 func _build_ground() -> void:
@@ -123,53 +104,79 @@ func _build_ground() -> void:
 	ground.collision_mask = 0
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(WORLD_HALF * 2.2, 2.0, WORLD_HALF * 2.2)
+	box.size = Vector3(HALF * 2.4, 2.0, HALF * 2.4)
 	shape.shape = box
 	shape.position = Vector3(0, -1.0, 0)
 	ground.add_child(shape)
 	var mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(WORLD_HALF * 2.2, WORLD_HALF * 2.2)
+	plane.size = Vector2(HALF * 2.4, HALF * 2.4)
 	mesh.mesh = plane
-	mesh.material_override = _mat("ground", Color(0.17, 0.17, 0.16), 1.0)
+	mesh.material_override = TextureLib.ground()
 	ground.add_child(mesh)
 	add_child(ground)
 
 
-func _build_roads() -> void:
-	var road_mat := _mat("road", Color(0.12, 0.12, 0.13), 1.0)
-	for i in range(BLOCKS + 1):
-		var offset := -WORLD_HALF + i * BLOCK_SIZE
-		var road_x := MeshInstance3D.new()
-		var box_x := BoxMesh.new()
-		box_x.size = Vector3(ROAD_WIDTH, 0.12, WORLD_HALF * 2.0)
-		road_x.mesh = box_x
-		road_x.material_override = road_mat
-		road_x.position = Vector3(offset, 0.02, 0)
-		road_x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(road_x)
+func _build_river() -> void:
+	# Осередь: полоса воды вдоль северной окраины.
+	var water := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(HALF * 2.2, 100.0)
+	water.mesh = plane
+	water.material_override = TextureLib.water()
+	water.position = Vector3(0, -0.02, -860.0)
+	add_child(water)
 
-		var road_z := MeshInstance3D.new()
-		var box_z := BoxMesh.new()
-		box_z.size = Vector3(WORLD_HALF * 2.0, 0.12, ROAD_WIDTH)
-		road_z.mesh = box_z
-		road_z.material_override = road_mat
-		road_z.position = Vector3(0, 0.02, offset)
-		road_z.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(road_z)
+	var embankment := TextureLib.concrete(3)
+	for side in [-1.0, 1.0]:
+		_deco_box(Vector3(HALF * 2.2, 0.7, 3.0), Vector3(0, 0.35, -860.0 + side * 50.0), embankment)
+		_deco_box(Vector3(HALF * 2.2, 0.1, 8.0), Vector3(0, 0.05, -860.0 + side * 45.0), TextureLib.grass())
+	for i in range(6):
+		_deco_box(Vector3(3.0, 1.4, 3.0), Vector3(-700.0 + i * 260.0, -0.6, -860.0), embankment)
+	_landmark("Река Осередь", Vector3(-300, 1.0, -860), "river")
+
+
+func _build_streets() -> void:
+	var asphalt := TextureLib.asphalt()
+	var walk := TextureLib.sidewalk()
+	for street in STREETS_X:
+		var x := float(street["x"])
+		_deco_box(Vector3(ROAD_W, 0.14, HALF * 2.0), Vector3(x, 0.03, 0), asphalt)
+		for side in [-1.0, 1.0]:
+			_deco_box(Vector3(SIDEWALK, 0.3, HALF * 2.0), Vector3(x + side * (ROAD_W * 0.5 + SIDEWALK * 0.5), 0.12, 0), walk)
+	for street in STREETS_Z:
+		var z := float(street["z"])
+		_deco_box(Vector3(HALF * 2.0, 0.14, ROAD_W), Vector3(0, 0.03, z), asphalt)
+		for side in [-1.0, 1.0]:
+			_deco_box(Vector3(HALF * 2.0, 0.3, SIDEWALK), Vector3(0, 0.12, z + side * (ROAD_W * 0.5 + SIDEWALK * 0.5)), walk)
+
+	# дорожная разметка на главных улицах
+	var paint := TextureLib.emissive(Color(0.7, 0.68, 0.6), 0.15)
+	for i in range(-9, 10):
+		_deco_box(Vector3(0.25, 0.02, 2.4), Vector3(-300, 0.11, i * 40.0), paint)
+		_deco_box(Vector3(2.4, 0.02, 0.25), Vector3(i * 40.0, 0.11, 100), paint)
+
+
+func _build_outskirts() -> void:
+	# поля и лес по краям карты
+	var field := TextureLib.grass()
+	for spot in [
+		Vector3(-800, 0, 800), Vector3(-700, 0, 850), Vector3(820, 0, 800),
+		Vector3(800, 0, -400), Vector3(-820, 0, -400), Vector3(0, 0, 840),
+	]:
+		_deco_box(Vector3(160, 0.1, 160), Vector3(spot.x, 0.02, spot.z), field)
 
 
 func _build_borders() -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
-	var defs := [
-		[Vector3(0, 10, -WORLD_HALF - 6), Vector3(WORLD_HALF * 2.4, 30, 6)],
-		[Vector3(0, 10, WORLD_HALF + 6), Vector3(WORLD_HALF * 2.4, 30, 6)],
-		[Vector3(-WORLD_HALF - 6, 10, 0), Vector3(6, 30, WORLD_HALF * 2.4)],
-		[Vector3(WORLD_HALF + 6, 10, 0), Vector3(6, 30, WORLD_HALF * 2.4)],
-	]
-	for def in defs:
+	for def in [
+		[Vector3(0, 12, -HALF - 8), Vector3(HALF * 2.6, 34, 8)],
+		[Vector3(0, 12, HALF + 8), Vector3(HALF * 2.6, 34, 8)],
+		[Vector3(-HALF - 8, 12, 0), Vector3(8, 34, HALF * 2.6)],
+		[Vector3(HALF + 8, 12, 0), Vector3(8, 34, HALF * 2.6)],
+	]:
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = def[1]
@@ -183,209 +190,151 @@ func _build_borders() -> void:
 #  Кварталы
 # =====================================================================
 
-func _block_center(bx: int, bz: int) -> Vector3:
-	return Vector3(-WORLD_HALF + (bx + 0.5) * BLOCK_SIZE, 0.0, -WORLD_HALF + (bz + 0.5) * BLOCK_SIZE)
+func _build_town() -> void:
+	var centers: Array = []
+	for i in range(STREETS_X.size() - 1):
+		for j in range(STREETS_Z.size() - 1):
+			var cx := (float(STREETS_X[i]["x"]) + float(STREETS_X[i + 1]["x"])) * 0.5
+			var cz := (float(STREETS_Z[j]["z"]) + float(STREETS_Z[j + 1]["z"])) * 0.5
+			centers.append(Vector3(cx, 0, cz))
+
+	for center in centers:
+		var pos: Vector3 = center
+		if _landmark_zone(pos):
+			continue
+		_fill_block(pos)
 
 
-func _block_of(pos: Vector3) -> Vector2i:
-	var bx := int(floor((pos.x + WORLD_HALF) / BLOCK_SIZE))
-	var bz := int(floor((pos.z + WORLD_HALF) / BLOCK_SIZE))
-	return Vector2i(clampi(bx, 0, BLOCKS - 1), clampi(bz, 0, BLOCKS - 1))
+func _landmark_zone(pos: Vector3) -> bool:
+	# Близко к особому объекту — квартал не застраиваем стандартно.
+	for lm in landmarks:
+		if lm.get("zone", false):
+			var lp: Vector3 = lm["pos"]
+			if absf(lp.x - pos.x) < 110.0 and absf(lp.z - pos.z) < 110.0:
+				return true
+	return false
 
 
-func _table_for_block(bx: int, bz: int) -> String:
-	if bx <= 3 and bz <= 3:
-		return "park"
-	if bx >= 11 and bz <= 3:
-		return "factory"
-	if bx >= 6 and bx <= 8 and bz <= 3:
-		return "hospital"
-	if bx <= 4 and bz >= 5 and bz <= 9:
-		return "school"
-	if bx >= 5 and bx <= 10 and bz >= 4 and bz <= 8:
-		return "apartments"
-	if bx >= 10 and bz >= 5 and bz <= 8:
-		return "supermarket"
-	if bx >= 7 and bx <= 9 and bz >= 8 and bz <= 10:
-		return "metro"
-	if bx >= 10 and bz >= 9:
-		return "police"
-	if bx <= 6 and bz >= 10:
+func _zone_at(pos: Vector3) -> String:
+	if pos.x > 420.0:
+		return "industrial"
+	if pos.x < -250.0 and pos.z > 250.0:
 		return "private"
-	return "ruins"
+	if pos.x < -250.0 and pos.z < -250.0:
+		return "private"
+	if pos.z > 480.0:
+		return "private"
+	if absf(pos.x) < 260.0 and absf(pos.z) < 260.0:
+		return "center"
+	return "residential"
 
 
-func district_name_at(pos: Vector3) -> String:
-	var b := _block_of(pos)
-	var bx := b.x
-	var bz := b.y
-	if bx <= 3 and bz <= 3:
-		return "Парк"
-	if bx >= 6 and bx <= 8 and bz <= 3:
-		return "Больница"
-	if bx >= 11 and bz <= 3:
-		return "Завод"
-	if bx <= 4 and bz >= 5 and bz <= 9:
-		return "Школа"
-	if bx >= 10 and bz >= 5 and bz <= 8:
-		return "Супермаркет"
-	if bx >= 7 and bx <= 9 and bz >= 8 and bz <= 10:
-		return "Метро"
-	if bx >= 10 and bz >= 9:
-		return "Полицейский участок"
-	if bx <= 6 and bz >= 10:
-		return "Частный сектор"
-	if bx >= 5 and bx <= 10 and bz >= 4 and bz <= 8:
-		return "Многоэтажки"
-	return "Разрушенный квартал"
+func _fill_block(center: Vector3) -> void:
+	var zone := _zone_at(center)
+	match zone:
+		"private":
+			_fill_private(center)
+		"industrial":
+			_fill_industrial(center)
+		"center":
+			_fill_center(center)
+		_:
+			_fill_residential(center)
+	if rng.randf() < 0.3:
+		_make_tree(center + Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60)))
+	if rng.randf() < 0.25:
+		_make_bench(center + Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(-50, 50)))
 
 
-func _build_block(bx: int, bz: int) -> void:
-	var center := _block_center(bx, bz)
-	var table := _table_for_block(bx, bz)
-	var roll := rng.randf()
-
-	if roll < 0.13:
-		_make_ruin(center + Vector3(rng.randf_range(-18, 18), 0, rng.randf_range(-18, 18)), Vector3(rng.randf_range(16, 26), 4.0, rng.randf_range(14, 22)), table, false)
-		_rubble(center, 20.0, 10)
-		_spawn_container(center + Vector3(rng.randf_range(-14, 14), 0.3, rng.randf_range(-14, 14)), table, "trash")
-	elif roll < 0.38:
-		_make_ruin(center + Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-10, 10)), Vector3(rng.randf_range(20, 32), 5.0, rng.randf_range(18, 26)), table, true)
-		_rubble(center, 24.0, 7)
-		if rng.randf() < 0.5:
-			_spawn_container(center + Vector3(rng.randf_range(-16, 16), 0.3, rng.randf_range(-16, 16)), table)
-	elif roll < 0.74:
-		var offset := Vector3(rng.randf_range(-6, 6), 0, rng.randf_range(-6, 6))
-		var w := rng.randf_range(24, 34)
-		var d := rng.randf_range(20, 28)
-		var floors := rng.randi_range(1, 4)
-		_make_building(center + offset, w, d, floors, table, {})
-		_rubble(center + Vector3(rng.randf_range(-40, 40), 0, rng.randf_range(-40, 40)), 12.0, 5)
-	else:
-		var w2 := rng.randf_range(18, 24)
-		var d2 := rng.randf_range(16, 22)
-		_make_building(center + Vector3(-26, 0, rng.randf_range(-8, 8)), w2, d2, rng.randi_range(1, 3), table, {})
-		_make_building(center + Vector3(26, 0, rng.randf_range(-8, 8)), w2 * 0.9, d2 * 0.9, rng.randi_range(1, 4), table, {})
-		_rubble(center + Vector3(0, 0, 34), 14.0, 6)
-
-	if rng.randf() < 0.18:
-		_cover(center + Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30)))
-	if rng.randf() < 0.05:
-		_fire_at(center + Vector3(rng.randf_range(-20, 20), 0, rng.randf_range(-20, 20)), 1.2)
-
-
-# =====================================================================
-#  Здания
-# =====================================================================
-
-func _make_building(center: Vector3, w: float, d: float, floors: int, table: String, opts: Dictionary) -> Node3D:
-	var root := Node3D.new()
-	root.position = center
-	root.rotation.y = float(opts.get("rot", 0.0))
-	add_child(root)
-
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	root.add_child(body)
-
-	var wall_mat: StandardMaterial3D = _concrete_mat()
-	var h := WALL_H
-	var t := 0.35
-	var door_w := 1.8
-
-	# пол
-	var floor_mesh := MeshInstance3D.new()
-	var floor_box := BoxMesh.new()
-	floor_box.size = Vector3(w, 0.1, d)
-	floor_mesh.mesh = floor_box
-	floor_mesh.material_override = _mat("floor", Color(0.22, 0.21, 0.2), 1.0)
-	floor_mesh.position = Vector3(0, 0.05, 0)
-	root.add_child(floor_mesh)
-
-	# стены
-	_wall(body, Vector3(0, h * 0.5, -d * 0.5), Vector3(w, h, t), wall_mat)
-	_wall(body, Vector3(-w * 0.5, h * 0.5, 0), Vector3(t, h, d), wall_mat)
-	_wall(body, Vector3(w * 0.5, h * 0.5, 0), Vector3(t, h, d), wall_mat)
-	var seg := (w - door_w) * 0.5
-	_wall(body, Vector3(-(w + door_w) * 0.25, h * 0.5, d * 0.5), Vector3(seg, h, t), wall_mat)
-	_wall(body, Vector3((w + door_w) * 0.25, h * 0.5, d * 0.5), Vector3(seg, h, t), wall_mat)
-	_wall(body, Vector3(0, (h + 2.1) * 0.5, d * 0.5), Vector3(door_w, h - 2.1, t), wall_mat)
-
-	# крыша
-	_wall(body, Vector3(0, h + 0.1, 0), Vector3(w + 0.3, 0.2, d + 0.3), wall_mat)
-
-	# этажи сверху — только вид
-	if floors > 1:
-		var upper := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(w, (floors - 1) * 3.2, d)
-		upper.mesh = box
-		upper.material_override = _concrete_mat()
-		upper.position = Vector3(0, h + (floors - 1) * 3.2 * 0.5, 0)
-		root.add_child(upper)
-		var win_mat := _mat("window", Color(0.07, 0.09, 0.11), 0.25, 0.3)
-		for f in range(1, floors):
-			var y := h + (f - 1) * 3.2 + 1.7
-			for i in range(int(w / 4.0)):
-				_face_window(root, Vector3(-w * 0.5 + 2.0 + i * 4.0, y, d * 0.5 + 0.06), win_mat)
-				_face_window(root, Vector3(-w * 0.5 + 2.0 + i * 4.0, y, -d * 0.5 - 0.06), win_mat)
-			for i in range(int(d / 4.0)):
-				_face_window(root, Vector3(w * 0.5 + 0.06, y, -d * 0.5 + 2.0 + i * 4.0), win_mat, true)
-				_face_window(root, Vector3(-w * 0.5 - 0.06, y, -d * 0.5 + 2.0 + i * 4.0), win_mat, true)
-
-	# окна первого этажа (просто тёмные проёмы)
-	var win_mat2 := _mat("window", Color(0.07, 0.09, 0.11), 0.25, 0.3)
-	for i in range(int(w / 5.0)):
-		_face_window(root, Vector3(-w * 0.5 + 2.0 + i * 5.0, 1.9, -d * 0.5 + 0.06), win_mat2)
-		_face_window(root, Vector3(-w * 0.5 + 2.0 + i * 5.0, 1.9, -d * 0.5 - 0.06), win_mat2)
-	for i in range(int(d / 5.0)):
-		_face_window(root, Vector3(w * 0.5 + 0.06, 1.9, -d * 0.5 + 2.0 + i * 5.0), win_mat2, true)
-		_face_window(root, Vector3(-w * 0.5 - 0.06, 1.9, -d * 0.5 + 2.0 + i * 5.0), win_mat2, true)
-
-	# свет внутри (для важных зданий)
-	if bool(opts.get("light", false)):
-		var lamp := OmniLight3D.new()
-		lamp.light_color = Color(0.75, 0.8, 0.9)
-		lamp.light_energy = 0.7
-		lamp.omni_range = maxf(w, d) * 0.8
-		lamp.position = Vector3(0, h - 0.5, 0)
-		root.add_child(lamp)
-
-	# мебель и тайники
-	var count := int(opts.get("loot", rng.randi_range(2, 4)))
+func _fill_center(center: Vector3) -> void:
+	var table := "apartments"
+	if rng.randf() < 0.25:
+		table = "supermarket"
+	var count := rng.randi_range(2, 3)
 	for i in range(count):
-		var side := (i % 4)
-		var pos := Vector3.ZERO
-		match side:
-			0:
-				pos = Vector3(-w * 0.5 + 1.4, 0, rng.randf_range(-d * 0.5 + 1.5, d * 0.5 - 1.5))
-			1:
-				pos = Vector3(w * 0.5 - 1.4, 0, rng.randf_range(-d * 0.5 + 1.5, d * 0.5 - 1.5))
-			2:
-				pos = Vector3(rng.randf_range(-w * 0.5 + 2.0, w * 0.5 - 2.0), 0, -d * 0.5 + 1.2)
-			_:
-				pos = Vector3(rng.randf_range(-w * 0.5 + 2.0, w * 0.5 - 2.0), 0, d * 0.5 - 6.0)
-		var world_pos := root.position + root.transform.basis * Vector3(pos.x, pos.y, pos.z)
-		_spawn_container(world_pos, String(opts.get("table", table)))
-
-	# стол/кровать внутри
-	for i in range(rng.randi_range(1, 3)):
-		var furn := MeshInstance3D.new()
-		var fb := BoxMesh.new()
-		fb.size = Vector3(rng.randf_range(0.6, 1.8), rng.randf_range(0.4, 0.8), rng.randf_range(0.5, 1.2))
-		furn.mesh = fb
-		furn.material_override = _mat("furn", Color(0.3, 0.26, 0.22), 1.0)
-		furn.position = Vector3(rng.randf_range(-w * 0.3, w * 0.3), fb.size.y * 0.5, rng.randf_range(-d * 0.3, d * 0.3))
-		root.add_child(furn)
-
-	if opts.has("label"):
-		_make_label(String(opts["label"]), root.position + Vector3(0, h + 2.3, d * 0.5 + 0.6), String(opts.get("label_kind", "concrete")))
-
-	return root
+		var offset := Vector3(-55.0 + i * 55.0, 0, rng.randf_range(-20, 20))
+		var w := rng.randf_range(38, 52)
+		var d := rng.randf_range(13, 17)
+		var floors: int = [3, 4, 5, 5, 2][rng.randi() % 5]
+		_make_house(center + offset, w, d, floors, table, {"facade": "panel"})
+	_make_cars(center)
 
 
-func _wall(body: StaticBody3D, center: Vector3, size: Vector3, mat: StandardMaterial3D) -> void:
+func _fill_residential(center: Vector3) -> void:
+	var count := rng.randi_range(2, 3)
+	for i in range(count):
+		var offset := Vector3(rng.randf_range(-55, 55), 0, -45.0 + i * 45.0)
+		_make_house(center + offset, rng.randf_range(26, 36), rng.randf_range(12, 15),
+			rng.randi_range(2, 3), "apartments", {"facade": "brick"})
+	_make_cars(center)
+
+
+func _fill_industrial(center: Vector3) -> void:
+	_make_house(center, rng.randf_range(50, 64), rng.randf_range(26, 34), 1, "factory",
+		{"facade": "concrete", "label": "ЦЕХ"})
+	for i in range(rng.randi_range(2, 4)):
+		_deco_cylinder(center + Vector3(rng.randf_range(-50, 50), 0, rng.randf_range(-50, 50)),
+			rng.randf_range(2.0, 3.4), rng.randf_range(7, 14), TextureLib.metal(true))
+	_rubble(center + Vector3(rng.randf_range(-40, 40), 0, rng.randf_range(-40, 40)), 18.0, 6)
+
+
+func _fill_private(center: Vector3) -> void:
+	for i in range(rng.randi_range(3, 4)):
+		var offset := Vector3(rng.randf_range(-65, 65), 0, rng.randf_range(-65, 65))
+		var pos := center + offset
+		pos.x = clampf(pos.x, -HALF + 60.0, HALF - 60.0)
+		pos.z = clampf(pos.z, -HALF + 60.0, HALF - 60.0)
+		_make_private_house(pos, rng.randf_range(10, 13), rng.randf_range(8, 11))
+	_make_tree(center + Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60)))
+
+
+func _make_cars(center: Vector3) -> void:
+	if rng.randf() < 0.55:
+		_make_wreck(center + Vector3(rng.randf_range(-70, 70), 0, rng.randf_range(-70, 70)))
+
+
+# =====================================================================
+#  Строительные примитивы
+# =====================================================================
+
+func _deco_box(size: Vector3, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = mat
+	mesh.position = pos
+	mesh.rotation = rot
+	add_child(mesh)
+	return mesh
+
+
+func _deco_box_at(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = mat
+	mesh.position = pos
+	mesh.rotation = rot
+	parent.add_child(mesh)
+	return mesh
+
+
+func _deco_cylinder(pos: Vector3, radius: float, height: float, mat: Material) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius * 1.1
+	cyl.height = height
+	mesh.mesh = cyl
+	mesh.material_override = mat
+	mesh.position = pos + Vector3(0, height * 0.5, 0)
+	add_child(mesh)
+	return mesh
+
+
+func _solid(body: Node3D, center: Vector3, size: Vector3, mat: Material) -> void:
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
@@ -402,65 +351,484 @@ func _wall(body: StaticBody3D, center: Vector3, size: Vector3, mat: StandardMate
 	body.add_child(shape)
 
 
-func _face_window(parent: Node3D, pos: Vector3, mat: StandardMaterial3D, side: bool = false) -> void:
-	var win := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	if side:
-		box.size = Vector3(0.08, 1.2, 1.4)
-	else:
-		box.size = Vector3(1.4, 1.2, 0.08)
-	win.mesh = box
-	win.material_override = mat
-	win.position = pos
-	win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(win)
+func _segment(body: Node3D, wall_center: Vector3, dir: Vector3, from: float, to: float, y0: float, y1: float, thickness: float, mat: Material) -> void:
+	if to - from < 0.02 or y1 - y0 < 0.02:
+		return
+	var mid := (from + to) * 0.5
+	var length := absf(to - from)
+	var size := Vector3(thickness, y1 - y0, length)
+	if absf(dir.x) > 0.5:
+		size = Vector3(length, y1 - y0, thickness)
+	var pos := wall_center + dir * mid
+	pos.y = (y0 + y1) * 0.5
+	_solid(body, pos, size, mat)
 
 
-func _make_ruin(center: Vector3, size: Vector3, table: String, with_loot: bool) -> void:
+## Стена с настоящими проёмами: окна, двери, выбитые и забитые стёкла.
+func _wall_with_windows(body: Node3D, wall_center: Vector3, dir: Vector3, length: float, height: float,
+		thickness: float, mat: Material, openings: Array, frame_mat: Material) -> void:
+	var sorted := openings.duplicate()
+	sorted.sort_custom(func(a, b): return float(a.get("pos", 0.0)) < float(b.get("pos", 0.0)))
+	var cursor := -length * 0.5
+	var half := length * 0.5
+	for op in sorted:
+		var op_pos := clampf(float(op.get("pos", 0.0)), -half, half)
+		var op_w := float(op.get("width", 1.5))
+		var start := maxf(op_pos - op_w * 0.5, cursor)
+		var end := minf(op_pos + op_w * 0.5, half)
+		if start > cursor + 0.01:
+			_segment(body, wall_center, dir, cursor, start, 0.0, height, thickness, mat)
+		var sill := float(op.get("sill", 0.9))
+		var top := float(op.get("top", 2.2))
+		if sill > 0.01:
+			_segment(body, wall_center, dir, start, end, 0.0, sill, thickness, mat)
+		if height - top > 0.01:
+			_segment(body, wall_center, dir, start, end, top, height, thickness, mat)
+		_window_fill(body, wall_center, dir, op_pos, op_w, sill, top, thickness, frame_mat,
+			String(op.get("glass", "clear")), bool(op.get("door", false)))
+		cursor = maxf(cursor, end)
+	if cursor < half - 0.01:
+		_segment(body, wall_center, dir, cursor, half, 0.0, height, thickness, mat)
+
+
+func _window_fill(body: Node3D, wall_center: Vector3, dir: Vector3, pos: float, width: float,
+		sill: float, top: float, thickness: float, frame_mat: Material, glass_kind: String, is_door: bool) -> void:
+	var bar := 0.09
+	var depth := thickness * 0.6
+	var h := top - sill
+	var cy := (sill + top) * 0.5
+	var mid := wall_center + dir * pos
+	mid.y = cy
+
+	# рама по периметру
+	var frame_size_vert := Vector3(depth, h, bar)
+	var frame_size_horz := Vector3(depth, bar, width)
+	if absf(dir.x) > 0.5:
+		frame_size_vert = Vector3(bar, h, depth)
+		frame_size_horz = Vector3(width, bar, depth)
+	var left := wall_center + dir * (pos - width * 0.5 + bar * 0.5)
+	var right := wall_center + dir * (pos + width * 0.5 - bar * 0.5)
+	left.y = cy
+	right.y = cy
+	_deco_box_at(body, frame_size_vert, left, frame_mat)
+	_deco_box_at(body, frame_size_vert, right, frame_mat)
+	var bottom := mid + Vector3(0, -h * 0.5 + bar * 0.5, 0)
+	var top_bar := mid + Vector3(0, h * 0.5 - bar * 0.5, 0)
+	_deco_box_at(body, frame_size_horz, bottom, frame_mat)
+	_deco_box_at(body, frame_size_horz, top_bar, frame_mat)
+
+	if is_door:
+		# дверной проём оставляем открытым: рама есть, двери нет
+		return
+
+	if _detail == "low":
+		var plain := Vector3(0.05, h - bar * 2.0, width - bar * 2.0)
+		if absf(dir.x) > 0.5:
+			plain = Vector3(width - bar * 2.0, h - bar * 2.0, 0.05)
+		var kind_mat: Material = TextureLib.glass(false, true)
+		if glass_kind == "boarded":
+			kind_mat = TextureLib.wood(true)
+		_deco_box_at(body, plain, mid, kind_mat)
+		return
+
+	# переплёт
+	var mullion_vert := Vector3(depth * 0.8, h - bar * 2.0, 0.06)
+	if absf(dir.x) > 0.5:
+		mullion_vert = Vector3(0.06, h - bar * 2.0, depth * 0.8)
+	_deco_box_at(body, mullion_vert, mid, frame_mat)
+	var transom := Vector3(depth * 0.8, 0.06, width - bar * 2.0)
+	if absf(dir.x) > 0.5:
+		transom = Vector3(width - bar * 2.0, 0.06, depth * 0.8)
+	_deco_box_at(body, transom, mid + Vector3(0, h * 0.12, 0), frame_mat)
+
+	# стекло
+	var pane_size := Vector3(0.05, h - bar * 2.0, width - bar * 2.0)
+	if absf(dir.x) > 0.5:
+		pane_size = Vector3(width - bar * 2.0, h - bar * 2.0, 0.05)
+	match glass_kind:
+		"boarded":
+			var plank_mat := TextureLib.wood(true)
+			for i in range(3):
+				var plank := Vector3(0.07, 0.28, width * 1.05)
+				if absf(dir.x) > 0.5:
+					plank = Vector3(width * 1.05, 0.28, 0.07)
+				_deco_box_at(body, plank, mid + Vector3(0, -h * 0.28 + i * h * 0.28, 0), plank_mat,
+					Vector3(0, 0, deg_to_rad(rng.randf_range(-12, 12))))
+		"broken":
+			_deco_box_at(body, pane_size, mid, TextureLib.glass(true))
+			# осколки на подоконнике
+			for i in range(3):
+				var shard := _deco_box_at(body, Vector3(0.12, 0.06, 0.12), mid + Vector3(rng.randf_range(-0.3, 0.3), -h * 0.5 + 0.05, rng.randf_range(-0.3, 0.3)), TextureLib.glass(true),
+					Vector3(rng.randf_range(0, 1), rng.randf_range(0, 3), 0))
+				shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"dark":
+			_deco_box_at(body, pane_size, mid, TextureLib.glass(false, true))
+		_:
+			_deco_box_at(body, pane_size, mid, TextureLib.glass(false, false))
+
+	# подоконник снаружи
+	var sill_size := Vector3(thickness * 1.9, 0.08, width + 0.24)
+	if absf(dir.x) > 0.5:
+		sill_size = Vector3(width + 0.24, 0.08, thickness * 1.9)
+	var sill_pos := wall_center + dir * pos + Vector3(0, sill + 0.04, 0)
+	_deco_box_at(body, sill_size, sill_pos, TextureLib.concrete(2))
+
+
+func _opening(pos: float, width: float = 1.5, sill: float = 0.9, top: float = 2.35, glass: String = "", door: bool = false) -> Dictionary:
+	var kind := glass
+	if kind == "":
+		var roll := rng.randf()
+		if roll < 0.42:
+			kind = "clear"
+		elif roll < 0.64:
+			kind = "broken"
+		elif roll < 0.84:
+			kind = "boarded"
+		else:
+			kind = "dark"
+	return {"pos": pos, "width": width, "sill": sill, "top": top, "glass": kind, "door": door}
+
+
+func _wall_openings(length: float, with_door: bool = false, door_offset: float = 0.0, spacing: float = 4.4) -> Array:
+	var out: Array = []
+	var half := length * 0.5
+	var count := maxi(1, int(floor((length - 1.6) / spacing)))
+	var step := length / float(count + 1)
+	for i in range(count):
+		var p := -half + step * float(i + 1)
+		if with_door and absf(p - door_offset) < 1.4:
+			continue
+		out.append(_opening(p, rng.randf_range(1.3, 1.8)))
+	return out
+
+
+# =====================================================================
+#  Дома
+# =====================================================================
+
+## Чем ближе к дому игрока и центру, тем подробнее окна и фасады.
+func _detail_at(pos: Vector3) -> String:
+	var d_home := Vector2(pos.x - 150.0, pos.z - 140.0).length()
+	var d_center := Vector2(pos.x, pos.z).length()
+	if d_home < 240.0 or d_center < 230.0:
+		return "high"
+	if absf(pos.x) > 340.0 or absf(pos.z) > 420.0:
+		return "low"
+	return "normal"
+
+
+func _make_house(center: Vector3, w: float, d: float, floors: int, table: String, opts: Dictionary = {}) -> Node3D:
 	var root := Node3D.new()
 	root.position = center
-	root.rotation.y = rng.randf_range(0.0, TAU)
+	root.rotation.y = float(opts.get("rot", 0.0))
+	add_child(root)
+
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	root.add_child(body)
+
+	_detail = _detail_at(center)
+	var spacing := 6.4
+	if _detail == "high":
+		spacing = 5.0
+	elif _detail == "low":
+		spacing = 9.0
+	var facade := String(opts.get("facade", "panel"))
+	var wall_mat: Material = TextureLib.concrete(rng.randi() % 4)
+	var frame_mat: Material = TextureLib.window_frame(true)
+	match facade:
+		"brick":
+			wall_mat = TextureLib.brick()
+			frame_mat = TextureLib.window_frame(false)
+		"plaster":
+			wall_mat = TextureLib.plaster(rng.randi() % 4)
+		"concrete":
+			wall_mat = TextureLib.concrete(3)
+		_:
+			wall_mat = TextureLib.plaster(rng.randi() % 4)
+
+	var h := WALL_H + (0.3 if facade == "panel" else 0.0)
+	var t := 0.42
+
+	# пол и потолок
+	_deco_box_at(body, Vector3(w, 0.12, d), Vector3(0, 0.06, 0), TextureLib.concrete(1))
+	_solid(body, Vector3(0, h + 0.12, 0), Vector3(w + 0.4, 0.24, d + 0.4), wall_mat)
+
+	# проёмы: дверь на южную сторону, окна по всем стенам
+	var door_offset := float(opts.get("door_offset", rng.randf_range(-w * 0.28, w * 0.28)))
+	var front := _wall_openings(w, true, door_offset, spacing)
+	front.append(_opening(door_offset, 1.5, 0.0, 2.25, "", true))
+	var back := _wall_openings(w, false, 0.0, spacing)
+	var left: Array = []
+	var right: Array = []
+	if _detail != "low":
+		left = _wall_openings(d, false, 0.0, spacing)
+		right = _wall_openings(d, false, 0.0, spacing)
+
+	_wall_with_windows(body, Vector3(0, 0, d * 0.5), Vector3(1, 0, 0), w, h, t, wall_mat, front, frame_mat)
+	_wall_with_windows(body, Vector3(0, 0, -d * 0.5), Vector3(1, 0, 0), w, h, t, wall_mat, back, frame_mat)
+	_wall_with_windows(body, Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, h, t, wall_mat, left, frame_mat)
+	_wall_with_windows(body, Vector3(w * 0.5, 0, 0), Vector3(0, 0, 1), d, h, t, wall_mat, right, frame_mat)
+
+	# верхние этажи — объём с окнами на фасадах
+	if floors > 1:
+		for f in range(1, floors):
+			var y := h + (f - 1) * 3.0
+			_deco_box_at(root, Vector3(w, 3.0, d), Vector3(0, y + 1.5, 0), wall_mat)
+			if _detail != "low":
+				_facade_windows(root, w, d, y + 1.6, frame_mat, facade)
+		_deco_box_at(root, Vector3(w + 0.6, 0.5, d + 0.6), Vector3(0, h + (floors - 1) * 3.0 + 0.25, 0), TextureLib.roof())
+
+	# панельные швы
+	if facade == "panel":
+		var seam := TextureLib.concrete(3)
+		for i in range(1, int(w / 3.0)):
+			_deco_box_at(root, Vector3(0.05, h, 0.05), Vector3(-w * 0.5 + i * 3.0, h * 0.5, d * 0.5 + 0.03), seam)
+
+	# мебель и тайники внутри
+	var loot_count := int(opts.get("loot", rng.randi_range(2, 4)))
+	for i in range(loot_count):
+		var side := i % 4
+		var p := Vector3.ZERO
+		match side:
+			0:
+				p = Vector3(-w * 0.5 + 1.3, 0, rng.randf_range(-d * 0.5 + 1.5, d * 0.5 - 1.5))
+			1:
+				p = Vector3(w * 0.5 - 1.3, 0, rng.randf_range(-d * 0.5 + 1.5, d * 0.5 - 1.5))
+			2:
+				p = Vector3(rng.randf_range(-w * 0.5 + 2.0, w * 0.5 - 2.0), 0, -d * 0.5 + 1.2)
+			_:
+				p = Vector3(rng.randf_range(-w * 0.3, w * 0.3), 0, d * 0.5 - 6.0)
+		_spawn_container(root.position + p, table)
+
+	for i in range(rng.randi_range(1, 3)):
+		var fw := rng.randf_range(0.6, 1.8)
+		var fh := rng.randf_range(0.4, 0.8)
+		var fd := rng.randf_range(0.5, 1.2)
+		_deco_box_at(root, Vector3(fw, fh, fd),
+			Vector3(rng.randf_range(-w * 0.28, w * 0.28), fh * 0.5, rng.randf_range(-d * 0.28, d * 0.28)),
+			TextureLib.wood(true))
+
+	if bool(opts.get("light", false)):
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color(0.85, 0.86, 0.8)
+		lamp.light_energy = 0.8
+		lamp.omni_range = maxf(w, d) * 0.75
+		lamp.position = Vector3(0, h - 0.6, 0)
+		root.add_child(lamp)
+
+	if opts.has("label"):
+		_make_label(String(opts["label"]), root.position + Vector3(0, h + 1.2 + (floors - 1) * 3.0 + 1.2, d * 0.5 + 0.7))
+
+	if bool(opts.get("balcony", false)):
+		_deco_box_at(root, Vector3(w * 0.35, 0.12, 1.4), Vector3(0, h - 0.5, d * 0.5 + 0.7), TextureLib.concrete(2))
+
+	return root
+
+
+func _facade_windows(root: Node3D, w: float, d: float, y: float, frame_mat: Material, facade: String) -> void:
+	var step := 3.6 if _detail == "high" else 5.2
+	var win_w := 1.5
+	var win_h := 1.5
+	var glass_mat: Material = TextureLib.glass(false, true)
+	if facade == "brick":
+		glass_mat = TextureLib.glass(false, false)
+	var cols := int((w - 3.0) / step)
+	for i in range(cols):
+		var x := -w * 0.5 + 2.0 + i * step
+		_facade_window(root, Vector3(x, y, d * 0.5 + 0.03), Vector3(win_w, win_h, 0.08), frame_mat, glass_mat, false)
+		_facade_window(root, Vector3(x, y, -d * 0.5 - 0.03), Vector3(win_w, win_h, 0.08), frame_mat, glass_mat, false)
+	var rows := int((d - 3.0) / step)
+	for i in range(rows):
+		var z := -d * 0.5 + 2.0 + i * step
+		_facade_window(root, Vector3(w * 0.5 + 0.03, y, z), Vector3(0.08, win_h, win_w), frame_mat, glass_mat, true)
+		_facade_window(root, Vector3(-w * 0.5 - 0.03, y, z), Vector3(0.08, win_h, win_w), frame_mat, glass_mat, true)
+
+
+func _facade_window(root: Node3D, pos: Vector3, size: Vector3, frame_mat: Material, glass_mat: Material, side: bool) -> void:
+	_deco_box_at(root, size * Vector3(1.16, 1.14, 1.0), pos, frame_mat)
+	var pane := size * Vector3(0.92, 0.86, 1.0)
+	if side:
+		pane = size * Vector3(1.0, 0.86, 0.92)
+	_deco_box_at(root, pane, pos + Vector3(0, 0, 0.02 if not side else 0.0), glass_mat)
+	# откос
+	var sill := size * Vector3(1.24, 0.08, 1.3)
+	if side:
+		sill = size * Vector3(1.3, 0.08, 1.24)
+	_deco_box_at(root, sill, pos + Vector3(0, -size.y * 0.5 + 0.04, 0), TextureLib.concrete(2))
+
+
+# =====================================================================
+#  Частный дом, развалины, мелочи
+# =====================================================================
+
+func _make_private_house(center: Vector3, w: float, d: float) -> void:
+	_detail = _detail_at(center)
+	var rot := 0.0 if rng.randf() < 0.5 else PI
+	var root := Node3D.new()
+	root.position = center
+	root.rotation.y = rot
 	add_child(root)
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
 	root.add_child(body)
-	var h := rng.randf_range(1.0, 3.0)
-	var mat := _concrete_mat()
 
-	# две полуразрушенные стены
-	_wall(body, Vector3(0, h * 0.5, -size.z * 0.5), Vector3(size.x, h, 0.35), mat)
-	if rng.randf() < 0.7:
-		_wall(body, Vector3(-size.x * 0.5, h * 0.4, 0), Vector3(0.35, h * 0.8, size.z), mat)
+	var wall_mat: Material = TextureLib.plaster(rng.randi() % 4) if rng.randf() < 0.6 else TextureLib.wood(false)
+	var frame_mat: Material = TextureLib.window_frame(false)
+	var h := 2.7
+	var t := 0.32
+
+	_deco_box_at(body, Vector3(w, 0.1, d), Vector3(0, 0.05, 0), TextureLib.concrete(2))
+	var door_offset := 0.0
+	var front := _wall_openings(w, true, door_offset, 3.6)
+	front.append(_opening(door_offset, 1.2, 0.0, 2.1, "", true))
+	_wall_with_windows(body, Vector3(0, 0, d * 0.5), Vector3(1, 0, 0), w, h, t, wall_mat, front, frame_mat)
+	_wall_with_windows(body, Vector3(0, 0, -d * 0.5), Vector3(1, 0, 0), w, h, t, wall_mat, _wall_openings(w, false, 0.0, 3.6), frame_mat)
+	_wall_with_windows(body, Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, h, t, wall_mat, _wall_openings(d, false, 0.0, 3.6), frame_mat)
+	_wall_with_windows(body, Vector3(w * 0.5, 0, 0), Vector3(0, 0, 1), d, h, t, wall_mat, _wall_openings(d, false, 0.0, 3.6), frame_mat)
+
+	# двускатная крыша из двух плит
+	var roof_mat := TextureLib.roof()
+	var slope := 0.55
+	var slab_len := sqrt(pow(d * 0.5, 2) + pow(h * 0.42, 2)) + 0.3
+	for side in [-1.0, 1.0]:
+		var slab := _deco_box_at(root, Vector3(w + 0.8, 0.16, slab_len),
+			Vector3(0, h + h * 0.21, side * d * 0.25), roof_mat, Vector3(side * slope, 0, 0))
+		slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_deco_box_at(root, Vector3(0.3, 0.16, 0.3), Vector3(0, h + 0.5, 0), roof_mat)
+
+	_spawn_container(center + Vector3(rng.randf_range(-2, 2), 0, rng.randf_range(-2, 2)), "private")
+	if rng.randf() < 0.25:
+		_spawn_container(center + Vector3(rng.randf_range(-2, 2), 0, rng.randf_range(-2, 2)), "private")
+
+	# забор и сад
+	_make_fence(center + Vector3(0, 0, 0), w + 10.0, d + 10.0, rot)
+	if rng.randf() < 0.8:
+		_make_tree(center + Vector3(rng.randf_range(-8, 8), 0, rng.randf_range(-8, 8)))
 	if rng.randf() < 0.5:
-		_wall(body, Vector3(size.x * 0.5, h * 0.35, 0), Vector3(0.35, h * 0.7, size.z), mat)
+		for i in range(3):
+			_deco_box_at(root, Vector3(3.0, 0.25, 1.2), Vector3(rng.randf_range(-4, 4), 0.12, rng.randf_range(-4, 4)), TextureLib.grass())
 
-	# разбросанные обломки
-	for i in range(rng.randi_range(4, 10)):
-		var chunk := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(rng.randf_range(0.4, 1.6), rng.randf_range(0.2, 0.9), rng.randf_range(0.4, 1.6))
-		chunk.mesh = box
-		chunk.material_override = mat
-		chunk.position = Vector3(rng.randf_range(-size.x * 0.5, size.x * 0.5), box.size.y * 0.5, rng.randf_range(-size.z * 0.5, size.z * 0.5))
-		chunk.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.0, TAU), rng.randf_range(-0.2, 0.2))
-		root.add_child(chunk)
 
-	if with_loot:
-		_spawn_container(center + Vector3(rng.randf_range(-6, 6), 0.3, rng.randf_range(-6, 6)), table)
+func _make_fence(center: Vector3, w: float, d: float, rot: float = 0.0) -> void:
+	var root := Node3D.new()
+	root.position = center
+	root.rotation.y = rot
+	add_child(root)
+	var mat := TextureLib.wood(true)
+	var post := Vector3(0.1, 1.4, 0.1)
+	var half_w := w * 0.5
+	var half_d := d * 0.5
+	var step := 2.4
+	var count_x := int(w / step)
+	for i in range(count_x + 1):
+		var x := -half_w + i * step
+		if rng.randf() < 0.75:
+			_deco_box_at(root, post, Vector3(x, 0.7, -half_d), mat)
+			_deco_box_at(root, post, Vector3(x, 0.7, half_d), mat)
+	for j in range(2):
+		var z := -half_d + j * d
+		_deco_box_at(root, Vector3(w, 0.08, 0.06), Vector3(0, 0.95, z), mat)
+		_deco_box_at(root, Vector3(w, 0.08, 0.06), Vector3(0, 0.55, z), mat)
+	_deco_box_at(root, Vector3(0.08, 1.4, d), Vector3(-half_w, 0.7, 0), mat)
+	_deco_box_at(root, Vector3(0.08, 1.4, d), Vector3(half_w, 0.7, 0), mat)
+
+
+func _make_tree(pos: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = Vector3(pos.x, 0, pos.z)
+	add_child(root)
+	var trunk := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.18
+	cyl.bottom_radius = 0.34
+	cyl.height = rng.randf_range(3.4, 5.2)
+	trunk.mesh = cyl
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.22, 0.18, 0.14)
+	bark.roughness = 1.0
+	trunk.material_override = bark
+	trunk.position = Vector3(0, cyl.height * 0.5, 0)
+	root.add_child(trunk)
+	var leaves: Material = TextureLib.grass()
+	for i in range(3):
+		var crown := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = rng.randf_range(1.3, 2.0)
+		sphere.height = sphere.radius * 1.8
+		crown.mesh = sphere
+		crown.material_override = leaves
+		crown.position = Vector3(rng.randf_range(-0.7, 0.7), cyl.height + rng.randf_range(-0.2, 1.1), rng.randf_range(-0.7, 0.7))
+		crown.rotation = Vector3(rng.randf_range(0, 3), rng.randf_range(0, 3), rng.randf_range(0, 3))
+		root.add_child(crown)
+
+
+func _make_bench(pos: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = rng.randf_range(0, TAU)
+	add_child(root)
+	var wood := TextureLib.wood(true)
+	_deco_box_at(root, Vector3(1.8, 0.09, 0.5), Vector3(0, 0.45, 0), wood)
+	_deco_box_at(root, Vector3(1.8, 0.5, 0.08), Vector3(0, 0.75, -0.24), wood)
+	for x in [-0.75, 0.75]:
+		_deco_box_at(root, Vector3(0.08, 0.45, 0.5), Vector3(x, 0.22, 0), TextureLib.metal(true))
+
+
+func _make_wreck(pos: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = rng.randf_range(0, TAU)
+	add_child(root)
+	var paint := TextureLib.fabric(Color(0.35, 0.12, 0.1).lerp(Color(0.2, 0.22, 0.25), rng.randf()))
+	_deco_box_at(root, Vector3(4.2, 0.75, 1.8), Vector3(0, 0.65, 0), paint)
+	_deco_box_at(root, Vector3(2.2, 0.65, 1.7), Vector3(-0.2, 1.3, 0), TextureLib.glass(false, true))
+	for wx in [-1.4, 1.4]:
+		for wz in [-0.85, 0.85]:
+			var wheel := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.34
+			cyl.bottom_radius = 0.34
+			cyl.height = 0.24
+			wheel.mesh = cyl
+			wheel.material_override = TextureLib.metal(true)
+			wheel.position = Vector3(wx, 0.34, wz)
+			wheel.rotation.z = PI * 0.5
+			root.add_child(wheel)
 
 
 func _rubble(center: Vector3, radius: float, count: int) -> void:
-	var mat := _concrete_mat()
+	var mat := TextureLib.concrete(rng.randi() % 4)
 	for i in range(count):
-		var chunk := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(rng.randf_range(0.5, 2.2), rng.randf_range(0.2, 1.0), rng.randf_range(0.5, 2.2))
-		chunk.mesh = box
-		chunk.material_override = mat
-		chunk.position = center + Vector3(rng.randf_range(-radius, radius), box.size.y * 0.5, rng.randf_range(-radius, radius))
-		chunk.rotation = Vector3(rng.randf_range(-0.15, 0.15), rng.randf_range(0.0, TAU), rng.randf_range(-0.15, 0.15))
-		add_child(chunk)
+		var size := Vector3(rng.randf_range(0.5, 2.2), rng.randf_range(0.2, 1.0), rng.randf_range(0.5, 2.2))
+		var mesh := _deco_box(size, center + Vector3(rng.randf_range(-radius, radius), size.y * 0.5, rng.randf_range(-radius, radius)), mat,
+			Vector3(rng.randf_range(-0.15, 0.15), rng.randf_range(0, TAU), rng.randf_range(-0.15, 0.15)))
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+func _make_ruin(center: Vector3, w: float, d: float, table: String) -> void:
+	var root := Node3D.new()
+	root.position = center
+	root.rotation.y = rng.randf_range(0, TAU)
+	add_child(root)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	root.add_child(body)
+	var mat := TextureLib.concrete(rng.randi() % 4)
+	var h := rng.randf_range(1.4, 2.8)
+	_solid(body, Vector3(0, h * 0.5, -d * 0.5), Vector3(w, h, 0.4), mat)
+	if rng.randf() < 0.8:
+		_solid(body, Vector3(-w * 0.5, h * 0.4, 0), Vector3(0.4, h * 0.8, d), mat)
+	if rng.randf() < 0.6:
+		_solid(body, Vector3(w * 0.5, h * 0.35, 0), Vector3(0.4, h * 0.7, d), mat)
+	for i in range(rng.randi_range(5, 11)):
+		var size := Vector3(rng.randf_range(0.4, 1.6), rng.randf_range(0.2, 0.9), rng.randf_range(0.4, 1.6))
+		_deco_box_at(root, size, Vector3(rng.randf_range(-w * 0.5, w * 0.5), size.y * 0.5, rng.randf_range(-d * 0.5, d * 0.5)), mat,
+			Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0, TAU), rng.randf_range(-0.2, 0.2)))
+	_spawn_container(center + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-5, 5)), table)
 
 
 func _cover(center: Vector3) -> void:
@@ -469,12 +837,707 @@ func _cover(center: Vector3) -> void:
 	body.collision_mask = 0
 	body.position = center
 	add_child(body)
-	_wall(body, Vector3(0, 0.6, 0), Vector3(rng.randf_range(1.6, 2.6), 1.2, rng.randf_range(0.5, 1.0)), _mat("sandbag", Color(0.34, 0.31, 0.24), 1.0))
+	_solid(body, Vector3(0, 0.6, 0), Vector3(rng.randf_range(1.6, 2.6), 1.2, rng.randf_range(0.5, 1.0)), TextureLib.fabric(Color(0.42, 0.39, 0.3)))
 
 
-func add_fire(pos: Vector3, size: float = 1.0) -> void:
-	_fire_at(pos, size)
+# =====================================================================
+#  Особые места Бутурлиновки
+# =====================================================================
 
+func _build_landmarks() -> void:
+	_detail = "high"
+	_build_victory_square()
+	_build_hospital()
+	_build_school()
+	_build_pedcollege()
+	_build_museum()
+	_build_police()
+	_build_market()
+	_build_supermarket()
+	_build_sports()
+	_build_distillery()
+	_build_elevator()
+	_build_bus_station()
+	_build_stadium()
+	_build_graph_park()
+	_build_white_church()
+	_build_arbat()
+	_build_su25()
+	_build_victory_forest()
+	_build_station()
+
+
+func _build_victory_square() -> void:
+	var base := Vector3(-200, 0, -200)
+	_landmark("Площадь Воли", base, "square", false, true)
+
+	# Спасо-Преображенский собор
+	var cathedral := Vector3(-218, 0, -238)
+	var root := Node3D.new()
+	root.position = cathedral
+	add_child(root)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	root.add_child(body)
+	var brick: Material = TextureLib.brick()
+	var frame: Material = TextureLib.window_frame(false)
+	var h := 9.0
+	var w := 22.0
+	var t := 0.5
+
+	_deco_box_at(body, Vector3(w + 3.0, 0.4, w + 3.0), Vector3(0, 0.2, 0), TextureLib.concrete(2))
+	var openings := _wall_openings(w, false, 0.0, 5.5)
+	openings.append(_opening(0.0, 2.4, 0.2, 3.6, "clear", true))
+	_wall_with_windows(body, Vector3(0, 0, w * 0.5), Vector3(1, 0, 0), w, h, t, brick, openings, frame)
+	_wall_with_windows(body, Vector3(0, 0, -w * 0.5), Vector3(1, 0, 0), w, h, t, brick, _wall_openings(w, false, 0.0, 5.5), frame)
+	_wall_with_windows(body, Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), w, h, t, brick, _wall_openings(w, false, 0.0, 5.5), frame)
+	_wall_with_windows(body, Vector3(w * 0.5, 0, 0), Vector3(0, 0, 1), w, h, t, brick, _wall_openings(w, false, 0.0, 5.5), frame)
+	_deco_box_at(body, Vector3(w + 0.8, 0.5, w + 0.8), Vector3(0, h + 0.25, 0), TextureLib.roof())
+
+	# барабан и купол
+	var drum := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 6.2
+	cyl.bottom_radius = 6.6
+	cyl.height = 4.5
+	drum.mesh = cyl
+	drum.material_override = TextureLib.plaster(1)
+	drum.position = Vector3(0, h + 2.6, 0)
+	root.add_child(drum)
+	for i in range(8):
+		var a := TAU * float(i) / 8.0
+		_deco_box_at(root, Vector3(0.4, 3.0, 0.9), Vector3(cos(a) * 6.3, h + 2.6, sin(a) * 6.3), TextureLib.glass(false, true), Vector3(0, -a, 0))
+
+	var dome := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 6.4
+	sphere.height = 8.4
+	dome.mesh = sphere
+	dome.material_override = TextureLib.metal(false)
+	dome.position = Vector3(0, h + 8.0, 0)
+	root.add_child(dome)
+
+	var cross := TextureLib.emissive(Color(0.95, 0.88, 0.6), 0.4)
+	_deco_box_at(root, Vector3(0.18, 3.4, 0.18), Vector3(0, h + 13.4, 0), cross)
+	_deco_box_at(root, Vector3(1.5, 0.18, 0.18), Vector3(0, h + 13.0, 0), cross)
+
+	# колокольня
+	_deco_box_at(body, Vector3(6.0, 17.0, 6.0), Vector3(9.0, 8.5, 9.0), brick)
+	_deco_box_at(body, Vector3(6.6, 0.6, 6.6), Vector3(9.0, 17.2, 9.0), TextureLib.roof())
+	var small := MeshInstance3D.new()
+	var sph2 := SphereMesh.new()
+	sph2.radius = 2.4
+	sph2.height = 3.6
+	small.mesh = sph2
+	small.material_override = TextureLib.metal(false)
+	small.position = Vector3(9.0, 18.6, 9.0)
+	root.add_child(small)
+
+	_rubble(cathedral + Vector3(14, 0, 8), 6.0, 4)
+	_landmark("Спасо-Преображенский собор", cathedral, "church")
+
+	# РДК «Октябрь»
+	var rdk := Vector3(-256, 0, -152)
+	_make_house(rdk, 44.0, 18.0, 2, "school", {"facade": "plaster", "label": "РДК «ОКТЯБРЬ»", "light": true, "loot": 4})
+	var col_mat := TextureLib.plaster(0)
+	for i in range(5):
+		_deco_cylinder(rdk + Vector3(-12.0 + i * 6.0, 0, 9.6), 0.7, 7.5, col_mat)
+	_deco_box_at(self, Vector3(34.0, 0.5, 5.0), rdk + Vector3(0, 0.25, 11.0), TextureLib.concrete(2))
+	_landmark("РДК «Октябрь»", rdk, "culture")
+
+	# Сквер Победы
+	var square := Vector3(-152, 0, -266)
+	var stone := TextureLib.concrete(1)
+	_deco_box_at(self, Vector3(6.0, 0.6, 6.0), square + Vector3(0, 0.3, 0), stone)
+	_deco_box_at(self, Vector3(1.6, 9.0, 1.6), square + Vector3(0, 5.0, 0), stone)
+	var star := MeshInstance3D.new()
+	var star_mesh := SphereMesh.new()
+	star_mesh.radius = 1.0
+	star_mesh.height = 1.2
+	star.mesh = star_mesh
+	star.material_override = TextureLib.emissive(Color(1.0, 0.55, 0.2), 2.4)
+	star.position = square + Vector3(0, 1.2, 0)
+	add_child(star)
+	var flame_light := OmniLight3D.new()
+	flame_light.light_color = Color(1.0, 0.55, 0.25)
+	flame_light.light_energy = 1.6
+	flame_light.omni_range = 12.0
+	flame_light.position = square + Vector3(0, 1.6, 0)
+	add_child(flame_light)
+	for i in range(4):
+		_make_tree(square + Vector3(-14.0 + i * 9.0, 0, 10.0))
+	_make_bench(square + Vector3(6.0, 0, -6.0))
+	_landmark("Сквер Победы", square, "memorial")
+
+
+func _build_hospital() -> void:
+	var pos := Vector3(-400, 0, -400)
+	_make_house(pos, 78.0, 22.0, 4, "hospital",
+		{"facade": "plaster", "label": "РАЙОННАЯ БОЛЬНИЦА", "light": true, "loot": 7})
+	# красный крест на фасаде
+	var red := TextureLib.fabric(Color(0.62, 0.08, 0.08))
+	_deco_box_at(self, Vector3(3.6, 1.1, 0.2), pos + Vector3(0, 12.4, 11.2), red)
+	_deco_box_at(self, Vector3(1.1, 3.6, 0.2), pos + Vector3(0, 12.4, 11.2), red)
+	_make_wreck(pos + Vector3(-38, 0, 16))
+	_make_fence(pos + Vector3(0, 0, 26), 70.0, 30.0)
+	_make_tree(pos + Vector3(30, 0, 18))
+	_landmark("Больница", pos, "hospital")
+
+
+func _build_school() -> void:
+	var pos := Vector3(0, 0, 0)
+	_make_house(pos, 62.0, 20.0, 3, "school",
+		{"facade": "brick", "label": "ШКОЛА № 1", "light": true, "loot": 5})
+	_deco_box_at(self, Vector3(28.0, 0.1, 18.0), pos + Vector3(0, 0.06, 26.0), TextureLib.asphalt())
+	# баскетбольное кольцо и флагшток
+	_deco_cylinder(pos + Vector3(-10.0, 0, 30.0), 0.12, 3.4, TextureLib.metal(true))
+	_deco_box_at(self, Vector3(0.1, 0.7, 1.8), pos + Vector3(-10.0, 3.2, 30.9), TextureLib.wood(true))
+	_deco_cylinder(pos + Vector3(-26.0, 0, 14.0), 0.1, 8.0, TextureLib.metal(true))
+	_make_fence(pos + Vector3(0, 0, 22), 60.0, 34.0)
+	_landmark("Школа № 1", pos, "school")
+
+
+func _build_pedcollege() -> void:
+	var pos := Vector3(-400, 0, 20)
+	_make_house(pos, 54.0, 20.0, 3, "school",
+		{"facade": "brick", "label": "ПЕДКОЛЛЕДЖ", "loot": 4})
+	_landmark("Педколледж", pos, "school")
+
+
+func _build_museum() -> void:
+	var pos := Vector3(-198, 0, 12)
+	_make_house(pos, 26.0, 14.0, 2, "school",
+		{"facade": "brick", "label": "КРАЕВЕДЧЕСКИЙ МУЗЕЙ", "loot": 3})
+	_landmark("Краеведческий музей", pos, "museum")
+
+
+func _build_police() -> void:
+	var pos := Vector3(-200, 0, -400)
+	_make_house(pos, 40.0, 16.0, 2, "police",
+		{"facade": "concrete", "label": "ПОЛИЦИЯ", "light": true, "loot": 4})
+	_make_wreck(pos + Vector3(24, 0, 6))
+	_landmark("Отдел полиции", pos, "police")
+
+
+func _build_market() -> void:
+	var pos := Vector3(-400, 0, 200)
+	var roof := TextureLib.roof()
+	var frame := TextureLib.metal(true)
+	for i in range(4):
+		var stall := pos + Vector3(-36.0 + i * 24.0, 0, 0)
+		_deco_box_at(self, Vector3(14.0, 0.12, 9.0), stall + Vector3(0, 2.6, 0), roof)
+		for dx in [-6.4, 6.4]:
+			for dz in [-3.8, 3.8]:
+				_deco_cylinder(stall + Vector3(dx, 0, dz), 0.1, 2.6, frame)
+		_deco_box_at(self, Vector3(11.0, 0.9, 2.2), stall + Vector3(0, 0.45, 0), TextureLib.wood(true))
+		_spawn_container(stall + Vector3(0, 0, 3.4), "supermarket")
+		_spawn_container(stall + Vector3(3.2, 0, -3.2), "private")
+	_make_wreck(pos + Vector3(10, 0, 22))
+	trader_point = Vector3(-398, 1.2, 214)
+	_landmark("Рынок", pos, "market")
+	safe_zones.append({"pos": pos, "radius": 48.0})
+
+
+func _build_supermarket() -> void:
+	var pos := Vector3(200, 0, 0)
+	_make_house(pos, 44.0, 24.0, 1, "supermarket",
+		{"facade": "concrete", "label": "МАГАЗИН", "light": true, "loot": 6})
+	var sign_mat := TextureLib.emissive(Color(0.35, 0.75, 0.55), 1.2)
+	_deco_box_at(self, Vector3(12.0, 1.6, 0.3), pos + Vector3(0, 3.4, 12.2), sign_mat)
+	for i in range(3):
+		var cart := pos + Vector3(-8.0 + i * 5.0, 0, 16.0)
+		_deco_box_at(self, Vector3(0.9, 0.5, 0.6), cart + Vector3(0, 0.5, 0), TextureLib.metal(true))
+		_deco_box_at(self, Vector3(1.1, 0.06, 0.7), cart + Vector3(0, 1.05, 0), TextureLib.metal(true))
+	_landmark("Магазин", pos, "shop")
+
+
+func _build_sports() -> void:
+	var pos := Vector3(0, 0, 200)
+	_make_house(pos, 50.0, 30.0, 2, "school",
+		{"facade": "concrete", "label": "ФОК «ЗВЁЗДНЫЙ»", "light": true, "loot": 4})
+	_deco_box_at(self, Vector3(26.0, 0.08, 16.0), pos + Vector3(36, 0.05, 0), TextureLib.fabric(Color(0.18, 0.32, 0.42)))
+	_deco_box_at(self, Vector3(0.12, 2.0, 16.0), pos + Vector3(23.0, 1.0, 0), TextureLib.metal(true))
+	_landmark("ФОК «Звёздный»", pos, "sport")
+
+
+func _build_distillery() -> void:
+	var pos := Vector3(600, 0, -400)
+	_landmark("Ликёроводочный завод", pos, "factory", false, true)
+	_make_house(pos + Vector3(0, 0, -18), 56.0, 26.0, 2, "factory",
+		{"facade": "concrete", "label": "ЛИКЁРОВОДОЧНЫЙ ЗАВОД", "loot": 5})
+	_make_house(pos + Vector3(-10, 0, 30), 34.0, 18.0, 1, "factory", {"facade": "concrete", "label": "СКЛАД"})
+	for i in range(4):
+		_deco_cylinder(pos + Vector3(26.0 + (i % 2) * 12.0, 0, 24.0 + (i / 2) * 12.0), 4.2, 11.0, TextureLib.metal(true))
+	_deco_cylinder(pos + Vector3(-30.0, 0, 36.0), 1.8, 30.0, TextureLib.brick())
+	_deco_box_at(self, Vector3(2.0, 1.0, 2.0), pos + Vector3(-30.0, 30.4, 36.0), TextureLib.concrete(3))
+	_rubble(pos + Vector3(20, 0, -30), 14.0, 7)
+	_make_fence(pos + Vector3(0, 0, 8), 90.0, 90.0)
+
+
+func _build_elevator() -> void:
+	var pos := Vector3(600, 0, 400)
+	_landmark("Элеватор", pos, "factory", false, true)
+	var silo_mat := TextureLib.metal(false)
+	var tall := 26.0
+	for i in range(3):
+		for j in range(2):
+			_deco_cylinder(pos + Vector3(-16.0 + i * 14.0, 0, -8.0 + j * 14.0), 5.6, tall, silo_mat)
+	# башня и транспортёр
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	add_child(body)
+	_solid(body, pos + Vector3(22.0, 16.0, 0.0), Vector3(12.0, 32.0, 12.0), TextureLib.concrete(3))
+	_deco_box_at(self, Vector3(30.0, 2.0, 3.0), pos + Vector3(6.0, 30.0, 0.0), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(12.0)))
+	_deco_box_at(self, Vector3(34.0, 0.6, 0.6), pos + Vector3(6.0, 24.0, 1.8), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(12.0)))
+	_deco_box_at(self, Vector3(26.0, 0.2, 18.0), pos + Vector3(24.0, 0.1, 22.0), TextureLib.asphalt())
+	_make_wreck(pos + Vector3(-34, 0, 26))
+	_fire_at(pos + Vector3(-40, 0, -34), 2.4)
+
+
+func _build_bus_station() -> void:
+	var pos := Vector3(-600, 0, 200)
+	_landmark("Автовокзал", pos, "bus", false, true)
+	_make_house(pos, 34.0, 16.0, 1, "school",
+		{"facade": "plaster", "label": "АВТОВОКЗАЛ", "loot": 3})
+	_deco_box_at(self, Vector3(20.0, 0.12, 8.0), pos + Vector3(0, 3.2, 14.0), TextureLib.roof())
+	for dx in [-8.0, 8.0]:
+		_deco_cylinder(pos + Vector3(dx, 0, 14.0), 0.14, 3.2, TextureLib.metal(true))
+	_make_wreck(pos + Vector3(-14, 0, 26))
+	_deco_box_at(self, Vector3(0.2, 0.9, 3.4), pos + Vector3(6.0, 3.6, 8.4), TextureLib.emissive(Color(0.2, 0.45, 0.85), 0.9))
+
+
+func _build_stadium() -> void:
+	var pos := Vector3(400, 0, 200)
+	_landmark("Стадион", pos, "stadium", false, true)
+	_deco_box_at(self, Vector3(120.0, 0.1, 76.0), pos + Vector3(0, 0.06, 0), TextureLib.grass())
+	_deco_box_at(self, Vector3(74.0, 0.02, 40.0), pos + Vector3(0, 0.13, 0), TextureLib.grass())
+	var paint := TextureLib.window_frame(true)
+	for dx in [-37.0, 37.0]:
+		_deco_box_at(self, Vector3(0.2, 0.02, 40.0), pos + Vector3(dx, 0.15, 0), paint)
+	_deco_box_at(self, Vector3(74.0, 0.02, 0.2), pos + Vector3(0, 0.15, -20.0), paint)
+	_deco_box_at(self, Vector3(74.0, 0.02, 0.2), pos + Vector3(0, 0.15, 20.0), paint)
+	# ворота
+	for dz in [-20.0, 20.0]:
+		for dx in [-37.5, 37.5]:
+			_deco_cylinder(pos + Vector3(dx, 0, dz), 0.12, 2.4, paint)
+		_deco_box_at(self, Vector3(0.12, 0.12, 7.3), pos + Vector3(-37.5, 2.3, dz), paint)
+	# трибуна
+	_deco_box_at(self, Vector3(9.0, 1.0, 60.0), pos + Vector3(-46.0, 0.5, 0), TextureLib.concrete(2))
+	_deco_box_at(self, Vector3(9.0, 1.0, 60.0), pos + Vector3(-46.0, 1.4, 0), TextureLib.concrete(2))
+	_deco_box_at(self, Vector3(9.0, 1.0, 60.0), pos + Vector3(-46.0, 2.3, 0), TextureLib.concrete(2))
+
+
+func _build_graph_park() -> void:
+	var pos := Vector3(-600, 0, 400)
+	_landmark("Парк «Графский»", pos, "park", false, true)
+	# пруд
+	var pond := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(74.0, 46.0)
+	pond.mesh = plane
+	pond.material_override = TextureLib.water()
+	pond.position = pos + Vector3(-14.0, -0.28, 14.0)
+	add_child(pond)
+	_deco_box_at(self, Vector3(80.0, 0.5, 52.0), pos + Vector3(-14.0, -0.5, 14.0), TextureLib.ground())
+	# ротонда
+	var rotunda := pos + Vector3(26.0, 0, -18.0)
+	_deco_box_at(self, Vector3(13.0, 0.4, 13.0), rotunda + Vector3(0, 0.2, 0), TextureLib.concrete(1))
+	var col_mat := TextureLib.plaster(0)
+	for i in range(8):
+		var a := TAU * float(i) / 8.0
+		_deco_cylinder(rotunda + Vector3(cos(a) * 5.2, 0.4, sin(a) * 5.2), 0.36, 4.6, col_mat)
+	_deco_box_at(self, Vector3(13.0, 0.5, 13.0), rotunda + Vector3(0, 5.0, 0), TextureLib.plaster(1))
+	var cap := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 7.0
+	sph.height = 3.4
+	cap.mesh = sph
+	cap.material_override = TextureLib.metal(false)
+	cap.position = rotunda + Vector3(0, 5.4, 0)
+	add_child(cap)
+	for i in range(9):
+		_make_tree(pos + Vector3(rng.randf_range(-70, 70), 0, rng.randf_range(-70, 70)))
+	for i in range(3):
+		_make_bench(pos + Vector3(-30.0 + i * 24.0, 0, -30.0))
+	_deco_box_at(self, Vector3(90.0, 0.08, 5.0), pos + Vector3(0, 0.04, -6.0), TextureLib.sidewalk())
+	_deco_box_at(self, Vector3(5.0, 0.08, 70.0), pos + Vector3(6.0, 0.04, 10.0), TextureLib.sidewalk())
+
+
+func _build_white_church() -> void:
+	var pos := Vector3(252, 0, 604)
+	_landmark("Церковь Покрова (Белая)", pos, "church", false, true)
+	var root := Node3D.new()
+	root.position = pos
+	add_child(root)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	root.add_child(body)
+	var white := TextureLib.plaster(0)
+	var h := 7.0
+	var w := 14.0
+	var openings := _wall_openings(w, false, 0.0, 5.0)
+	openings.append(_opening(0.0, 2.0, 0.3, 3.2, "clear", true))
+	_wall_with_windows(body, Vector3(0, 0, w * 0.5), Vector3(1, 0, 0), w, h, 0.45, white, openings, TextureLib.window_frame(false))
+	_wall_with_windows(body, Vector3(0, 0, -w * 0.5), Vector3(1, 0, 0), w, h, 0.45, white, _wall_openings(w, false, 0.0, 5.0), TextureLib.window_frame(false))
+	_wall_with_windows(body, Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), w, h, 0.45, white, _wall_openings(w, false, 0.0, 5.0), TextureLib.window_frame(false))
+	_wall_with_windows(body, Vector3(w * 0.5, 0, 0), Vector3(0, 0, 1), w, h, 0.45, white, _wall_openings(w, false, 0.0, 5.0), TextureLib.window_frame(false))
+	_deco_box_at(body, Vector3(w + 0.6, 0.4, w + 0.6), Vector3(0, h + 0.2, 0), TextureLib.roof())
+	var drum := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 3.4
+	cyl.bottom_radius = 3.6
+	cyl.height = 3.0
+	drum.mesh = cyl
+	drum.material_override = white
+	drum.position = Vector3(0, h + 1.9, 0)
+	root.add_child(drum)
+	var dome := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 3.8
+	sph.height = 5.0
+	dome.mesh = sph
+	dome.material_override = TextureLib.metal(false)
+	dome.position = Vector3(0, h + 5.6, 0)
+	root.add_child(dome)
+	var cross := TextureLib.emissive(Color(0.9, 0.85, 0.6), 0.3)
+	_deco_box_at(root, Vector3(0.14, 2.4, 0.14), Vector3(0, h + 8.6, 0), cross)
+	_deco_box_at(root, Vector3(1.1, 0.14, 0.14), Vector3(0, h + 8.3, 0), cross)
+	_make_fence(pos + Vector3(0, 0, 14), 26.0, 24.0)
+	_make_tree(pos + Vector3(-12, 0, 10))
+
+
+func _build_arbat() -> void:
+	# пешеходный «Арбат» — переулок 9 Января
+	var lamp_mat := TextureLib.metal(true)
+	var glow := TextureLib.emissive(Color(0.95, 0.82, 0.5), 1.4)
+	for i in range(15):
+		var z := -280.0 + i * 40.0
+		for side in [-1.0, 1.0]:
+			var p := Vector3(100.0 + side * 11.0, 0, z + side * 6.0)
+			_deco_cylinder(p, 0.09, 4.2, lamp_mat)
+			_deco_box_at(self, Vector3(0.6, 0.24, 0.6), p + Vector3(0, 4.3, 0), glow)
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.85, 0.6)
+			lamp.light_energy = 0.55
+			lamp.omni_range = 9.0
+			lamp.position = p + Vector3(0, 4.1, 0)
+			add_child(lamp)
+		if i % 2 == 0:
+			_make_bench(Vector3(100.0, 0, z))
+	# «одуванчики» — светящиеся шары
+	for i in range(6):
+		var p := Vector3(100.0 + rng.randf_range(-7, 7), 0, -260.0 + i * 90.0)
+		_deco_cylinder(p, 0.06, 1.5, lamp_mat)
+		var ball := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = 0.42
+		sph.height = 0.84
+		ball.mesh = sph
+		ball.material_override = TextureLib.emissive(Color(0.95, 0.9, 0.55), 1.8)
+		ball.position = p + Vector3(0, 1.7, 0)
+		add_child(ball)
+	_landmark("«Арбат», пер. 9 Января", Vector3(100, 0, 0), "street")
+
+
+func _build_su25() -> void:
+	var pos := Vector3(-782, 0, 120)
+	_landmark("Памятник Су-25", pos, "memorial")
+	var base := TextureLib.concrete(2)
+	_deco_box_at(self, Vector3(16.0, 0.5, 12.0), pos + Vector3(0, 0.25, 0), base)
+	_deco_box_at(self, Vector3(10.0, 3.0, 3.0), pos + Vector3(0, 2.0, 0), base)
+	# фюзеляж
+	var fus := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.0
+	cyl.bottom_radius = 1.2
+	cyl.height = 15.0
+	fus.mesh = cyl
+	fus.material_override = TextureLib.metal(true)
+	fus.position = pos + Vector3(0, 6.0, 0)
+	fus.rotation.z = PI * 0.5
+	add_child(fus)
+	# крылья
+	_deco_box_at(self, Vector3(4.0, 0.3, 12.0), pos + Vector3(0.6, 6.0, 0), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(-4)))
+	_deco_box_at(self, Vector3(3.0, 0.25, 5.0), pos + Vector3(-6.6, 6.6, 0), TextureLib.metal(true))
+	_deco_box_at(self, Vector3(0.3, 3.0, 4.0), pos + Vector3(-7.0, 7.6, 0), TextureLib.metal(true))
+	_deco_box_at(self, Vector3(2.4, 0.5, 5.0), pos + Vector3(7.2, 6.0, 0), TextureLib.metal(true), Vector3(0, 0, deg_to_rad(-8)))
+
+
+func _build_victory_forest() -> void:
+	# «Лес Победы» с лыжероллерной трассой
+	var base := Vector3(760, 0, -620)
+	_landmark("Лес Победы", base, "park")
+	for i in range(30):
+		_make_tree(base + Vector3(rng.randf_range(-120, 120), 0, rng.randf_range(-120, 120)))
+	for i in range(24):
+		var a := TAU * float(i) / 24.0
+		_deco_box_at(self, Vector3(6.0, 0.06, 3.0), base + Vector3(cos(a) * 70.0, 0.03, sin(a) * 70.0), TextureLib.asphalt(), Vector3(0, -a, 0))
+
+
+func _build_station() -> void:
+	var pos := Vector3(420, 0, 800)
+	_landmark("Ж/д станция", pos, "station")
+	# платформа
+	_deco_box_at(self, Vector3(220.0, 1.1, 9.0), Vector3(430.0, 0.55, 762.0), TextureLib.concrete(2))
+	# рельсы
+	for z in [772.0, 783.0]:
+		_deco_box_at(self, Vector3(HALF * 1.9, 0.18, 0.14), Vector3(0, 0.2, z), TextureLib.metal(true))
+		for i in range(40):
+			_deco_box_at(self, Vector3(1.4, 0.12, 2.8), Vector3(-760.0 + i * 40.0, 0.1, z + 5.5), TextureLib.wood(true))
+	# здание вокзала
+	_make_house(pos, 40.0, 16.0, 1, "school",
+		{"facade": "plaster", "label": "СТАНЦИЯ БУТУРЛИНОВКА", "loot": 3})
+	# водонапорная башня
+	_deco_cylinder(Vector3(330, 0, 800), 1.2, 14.0, TextureLib.brick())
+	_deco_cylinder(Vector3(330, 13.5, 800), 3.4, 4.0, TextureLib.wood(true))
+	var cone := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.2
+	cyl.bottom_radius = 3.8
+	cyl.height = 2.0
+	cone.mesh = cyl
+	cone.material_override = TextureLib.roof()
+	cone.position = Vector3(330, 18.6, 800)
+	add_child(cone)
+	# брошенный вагон
+	var wagon := StaticBody3D.new()
+	wagon.collision_layer = 1
+	wagon.collision_mask = 0
+	wagon.position = Vector3(560, 0, 778)
+	add_child(wagon)
+	_solid(wagon, Vector3(0, 1.9, 0), Vector3(20.0, 3.2, 3.2), TextureLib.metal(true))
+	_solid(wagon, Vector3(0, 3.6, 0), Vector3(20.4, 0.3, 3.6), TextureLib.roof())
+	for i in range(4):
+		_deco_box_at(wagon, Vector3(1.2, 1.0, 0.08), Vector3(-7.0 + i * 4.6, 2.4, 1.62), TextureLib.glass(true))
+	_spawn_container(wagon.position + Vector3(2.0, 0, 0.0), "ruins", "trash")
+
+
+# =====================================================================
+#  Дом на Дорожной: квартира, в которой начинается игра
+# =====================================================================
+
+func _build_spawn_house() -> void:
+	_detail = "high"
+	var center := Vector3(150, 0, 140)
+	home_point = center
+	_landmark("Дом на Дорожной", Vector3(150, 0, 120), "home")
+	safe_zones.append({"pos": center, "radius": 26.0})
+
+	var root := Node3D.new()
+	root.position = center
+	add_child(root)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	root.add_child(body)
+
+	var w := 34.0
+	var d := 13.0
+	var h := WALL_H
+	var t := 0.42
+	var wall_mat: Material = TextureLib.plaster(2)
+	var frame_mat: Material = TextureLib.window_frame(true)
+	var glass_pane: Material = TextureLib.glass(false, false)
+
+	_deco_box_at(body, Vector3(w, 0.12, d), Vector3(0, 0.06, 0), TextureLib.concrete(2))
+	_solid(body, Vector3(0, h + 0.12, 0), Vector3(w + 0.4, 0.24, d + 0.4), wall_mat)
+
+	# южный фасад: подъездная дверь + окна
+	var south: Array = []
+	for i in range(5):
+		south.append(_opening(-15.0 + i * 5.6, 1.54, 0.92, 2.32, "clear" if i < 3 else "broken"))
+	south.append(_opening(12.0, 1.5, 0.0, 2.25, "", true))
+	_wall_with_windows(body, Vector3(0, 0, d * 0.5), Vector3(1, 0, 0), w, h, t, wall_mat, south, frame_mat)
+
+	# северный фасад: окна во двор
+	var north: Array = []
+	for i in range(6):
+		north.append(_opening(-14.0 + i * 5.6, 1.6, 0.95, 2.3, "clear" if i % 4 != 1 else "broken"))
+	_wall_with_windows(body, Vector3(0, 0, -d * 0.5), Vector3(1, 0, 0), w, h, t, wall_mat, north, frame_mat)
+
+	_wall_with_windows(body, Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, h, t, wall_mat,
+		[_opening(-3.0, 1.4, 0.95, 2.3), _opening(3.0, 1.4, 0.95, 2.3)], frame_mat)
+	_wall_with_windows(body, Vector3(w * 0.5, 0, 0), Vector3(0, 0, 1), d, h, t, wall_mat,
+		[_opening(-3.0, 1.4, 0.95, 2.3, "boarded")], frame_mat)
+
+	# ---- внутренние перегородки ----
+	var partition: Material = TextureLib.plaster(3)
+	# стена между прихожей и комнатой (x = 6), проём в комнату на z = -2.5
+	_solid(body, Vector3(6.0, 1.45, -4.9), Vector3(0.2, 2.9, 3.2), partition)
+	_solid(body, Vector3(6.0, 1.45, 2.5), Vector3(0.2, 2.9, 8.0), partition)
+	_solid(body, Vector3(6.0, 2.6, -2.5), Vector3(0.2, 0.6, 1.7), partition)
+	# стена между комнатой и кухней (z = 1.5), проём на x = -6.5
+	_solid(body, Vector3(-12.3, 1.45, 1.5), Vector3(9.4, 2.9, 0.2), partition)
+	_solid(body, Vector3(0.3, 1.45, 1.5), Vector3(11.4, 2.9, 0.2), partition)
+	_solid(body, Vector3(-6.5, 2.6, 1.5), Vector3(1.7, 0.6, 0.2), partition)
+
+	# ---- обои и полки ----
+	var wallpaper := TextureLib.fabric(Color(0.55, 0.5, 0.42))
+	_deco_box_at(root, Vector3(10.0, 2.2, 0.05), Vector3(-11.0, 1.3, -6.28), wallpaper)
+	_deco_box_at(root, Vector3(0.05, 2.2, 5.0), Vector3(6.12, 1.3, -4.0), wallpaper)
+	var kitchen_tile := TextureLib.fabric(Color(0.62, 0.66, 0.6))
+	_deco_box_at(root, Vector3(9.0, 1.6, 0.05), Vector3(-12.0, 1.9, 6.3), kitchen_tile)
+
+	# ---- прихожая ----
+	var wood_dark: Material = TextureLib.wood(true)
+	var wood_light: Material = TextureLib.wood(false)
+	var fabric_grey: Material = TextureLib.fabric(Color(0.35, 0.34, 0.3))
+	_solid(body, Vector3(15.6, 1.0, -5.4), Vector3(1.2, 2.0, 2.2), wood_dark)  # шкаф
+	_deco_box_at(root, Vector3(1.0, 0.9, 0.06), Vector3(14.9, 1.55, -5.4), TextureLib.glass(false, true))
+	_solid(body, Vector3(8.0, 0.35, 6.0), Vector3(1.6, 0.7, 0.5), wood_light)  # тумба
+	_deco_box_at(root, Vector3(0.6, 0.9, 0.04), Vector3(11.4, 1.6, 6.3), TextureLib.glass(false, true))  # зеркало
+	_deco_box_at(root, Vector3(0.5, 0.5, 0.5), Vector3(13.0, 1.55, 5.9), TextureLib.fabric(Color(0.5, 0.15, 0.14)))  # куртка на крючке
+	_deco_box_at(root, Vector3(2.4, 0.02, 4.0), Vector3(11.0, 0.14, 0.0), TextureLib.fabric(Color(0.32, 0.3, 0.28)))  # коврик
+	_spawn_container(Vector3(150 + 13.0, 0, 140 - 6.0), "apartments", "locker")
+
+	# ---- комната ----
+	_solid(body, Vector3(-14.6, 0.28, -4.4), Vector3(4.0, 0.56, 1.8), fabric_grey)  # диван
+	_deco_box_at(root, Vector3(4.0, 0.7, 0.25), Vector3(-14.6, 0.75, -5.2), fabric_grey)
+	_solid(body, Vector3(-5.0, 0.38, -3.0), Vector3(2.6, 0.76, 1.4), wood_light)  # стол
+	for p in [Vector3(-6.6, 0, -4.4), Vector3(-3.4, 0, -4.4), Vector3(-6.6, 0, -1.7), Vector3(-3.4, 0, -1.7)]:
+		_solid(body, p + Vector3(0, 0.22, 0), Vector3(0.5, 0.44, 0.5), wood_dark)
+	_deco_box_at(root, Vector3(9.0, 0.02, 6.0), Vector3(-6.0, 0.13, -3.2), TextureLib.fabric(Color(0.4, 0.24, 0.22)))  # ковёр
+	_solid(body, Vector3(1.0, 0.25, -5.3), Vector3(2.0, 0.5, 0.9), wood_light)  # лежанка
+	_deco_box_at(root, Vector3(1.6, 0.28, 0.6), Vector3(1.0, 0.63, -5.3), TextureLib.fabric(Color(0.55, 0.5, 0.45)))
+	_solid(body, Vector3(-16.2, 1.0, -1.0), Vector3(0.9, 2.0, 1.6), wood_dark)  # шкаф
+	# шторы на окне комнаты
+	for side in [-1.0, 1.0]:
+		_deco_box_at(root, Vector3(0.55, 1.9, 0.08), Vector3(-8.4 + side * 1.15, 1.55, -6.16), TextureLib.fabric(Color(0.62, 0.58, 0.5)))
+	_deco_box_at(root, Vector3(3.2, 0.06, 0.1), Vector3(-8.4, 2.55, -6.16), TextureLib.metal(true))
+	# записка на столе
+	_spawn_container(Vector3(150 - 8.6, 0, 140 - 3.0), "apartments", "shelf")
+	var note_light := OmniLight3D.new()
+	note_light.light_color = Color(1.0, 0.86, 0.62)
+	note_light.light_energy = 0.9
+	note_light.omni_range = 9.0
+	note_light.shadow_enabled = true
+	note_light.position = Vector3(148.0, 2.5, 136.0)
+	root.add_child(note_light)
+
+	# ---- кухня ----
+	_solid(body, Vector3(-15.4, 0.45, 4.6), Vector3(2.2, 0.9, 0.7), TextureLib.concrete(2))  # плита
+	_deco_box_at(root, Vector3(2.0, 0.06, 0.5), Vector3(-15.4, 0.93, 4.6), TextureLib.metal(true))
+	_solid(body, Vector3(-12.4, 0.9, 5.7), Vector3(1.0, 1.8, 0.9), TextureLib.metal(false))  # холодильник
+	_solid(body, Vector3(-9.0, 0.4, 4.4), Vector3(2.0, 0.8, 1.1), wood_light)  # стол
+	for p in [Vector3(-10.4, 0, 3.4), Vector3(-7.6, 0, 3.4)]:
+		_solid(body, p + Vector3(0, 0.22, 0), Vector3(0.45, 0.44, 0.45), wood_dark)
+	_solid(body, Vector3(-4.0, 0.45, 5.8), Vector3(2.4, 0.9, 0.8), TextureLib.concrete(1))  # мойка
+	_deco_box_at(root, Vector3(2.2, 0.14, 0.6), Vector3(-4.0, 0.92, 5.8), TextureLib.metal(false))
+	_solid(body, Vector3(-0.6, 1.0, 5.9), Vector3(1.4, 2.0, 0.6), wood_light)  # шкаф
+	for i in range(3):
+		_deco_box_at(root, Vector3(1.2, 0.05, 0.5), Vector3(-0.6, 0.6 + i * 0.55, 5.9), wood_dark)
+	_spawn_container(Vector3(150 - 7.0, 0, 140 + 5.9), "apartments", "shelf")
+	var kitchen_light := OmniLight3D.new()
+	kitchen_light.light_color = Color(1.0, 0.9, 0.7)
+	kitchen_light.light_energy = 0.7
+	kitchen_light.omni_range = 7.5
+	kitchen_light.shadow_enabled = true
+	kitchen_light.position = Vector3(150.0 - 9.0, 2.6, 140.0 + 4.0)
+	root.add_child(kitchen_light)
+
+	# ---- верхние этажи ----
+	for f in range(1, 5):
+		var y := h + (f - 1) * 3.0
+		_deco_box_at(root, Vector3(w, 3.0, d), Vector3(0, y + 1.5, 0), wall_mat)
+		_facade_windows(root, w, d, y + 1.6, frame_mat, "panel")
+		for i in range(2):
+			_deco_box_at(root, Vector3(4.0, 0.12, 1.3), Vector3(-10.0 + i * 12.0, y + 0.5, d * 0.5 + 0.8), TextureLib.concrete(2))
+			_deco_box_at(root, Vector3(4.0, 0.8, 0.08), Vector3(-10.0 + i * 12.0, y + 0.9, d * 0.5 + 1.4), TextureLib.metal(true))
+	_deco_box_at(root, Vector3(w + 0.7, 0.5, d + 0.7), Vector3(0, h + 12.3, 0), TextureLib.roof())
+
+	# козырёк над подъездом, скамейка, мусорный бак, дорожка
+	_deco_box_at(root, Vector3(5.0, 0.18, 2.4), Vector3(12.0, 2.7, d * 0.5 + 1.2), TextureLib.concrete(2))
+	_make_bench(center + Vector3(4.0, 0, 9.5))
+	_spawn_container(center + Vector3(19.0, 0, 10.0), "ruins", "trash")
+	_deco_box_at(self, Vector3(3.0, 0.06, 22.0), center + Vector3(12.0, 0.03, 16.0), TextureLib.sidewalk())
+	_make_tree(center + Vector3(-12, 0, 12))
+	_make_tree(center + Vector3(24, 0, -6))
+
+	spawn_point = center + Vector3(0.0, 1.35, -2.0)
+	_landmark("Квартира", center, "home")
+
+
+# =====================================================================
+#  Двор с собакой и убежище
+# =====================================================================
+
+func _build_dog_yard() -> void:
+	var center := Vector3(-420, 0, 420)
+	_landmark("Двор с собакой", center, "dog", false, true)
+	_make_private_house(center, 12.0, 10.0)
+	_make_fence(center + Vector3(0, 0, 6), 26.0, 22.0)
+	# будка
+	var kennel := center + Vector3(8.0, 0, 10.0)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	add_child(body)
+	_solid(body, kennel + Vector3(0, 0.6, 0), Vector3(1.8, 1.2, 1.4), TextureLib.wood(true))
+	_deco_box_at(self, Vector3(2.2, 0.2, 1.8), kennel + Vector3(0, 1.3, 0), TextureLib.roof())
+	_deco_box_at(self, Vector3(0.8, 0.8, 0.05), kennel + Vector3(0, 0.5, 0.72), TextureLib.wood(false))
+	# миска
+	_deco_cylinder(kennel + Vector3(-1.6, 0, 0.8), 0.22, 0.12, TextureLib.metal(false))
+	dog_point = center + Vector3(6.0, 0.2, 8.0)
+	_spawn_container(center + Vector3(-5.0, 0, -4.0), "private")
+	_make_tree(center + Vector3(-9, 0, -6))
+
+
+func _build_shelter_house() -> void:
+	var center := Vector3(-620, 0, 620)
+	_landmark("Разрушенный дом", center, "shelter", false, true)
+	_make_ruin(center, 12.0, 10.0, "ruins")
+	_make_shelter_site(center + Vector3(0, 0, 3), "Подвал частного дома")
+	_fire_at(center + Vector3(9.0, 0, -6.0), 1.7)
+
+
+func _make_shelter_site(pos: Vector3, title: String) -> void:
+	var site := ShelterSite.new()
+	site.position = pos
+	add_child(site)
+	site.setup(shelter_sites.size(), title)
+	shelter_sites.append(site)
+
+
+# =====================================================================
+#  Мост через Осередь и железная дорога
+# =====================================================================
+
+func _build_river_bridge() -> void:
+	var x := -300.0
+	var deck := StaticBody3D.new()
+	deck.collision_layer = 1
+	deck.collision_mask = 0
+	add_child(deck)
+	_solid(deck, Vector3(x, 0.35, -860.0), Vector3(14.0, 0.7, 132.0), TextureLib.asphalt())
+	for side in [-1.0, 1.0]:
+		var rail := StaticBody3D.new()
+		rail.collision_layer = 1
+		rail.collision_mask = 0
+		add_child(rail)
+		_solid(rail, Vector3(x + side * 6.6, 1.3, -860.0), Vector3(0.4, 1.0, 132.0), TextureLib.concrete(2))
+		for i in range(9):
+			_deco_cylinder(Vector3(x + side * 6.6, 0.7, -924.0 + i * 16.5), 0.28, 1.0, TextureLib.concrete(2))
+	for i in range(4):
+		_deco_box_at(self, Vector3(3.4, 4.6, 1.4), Vector3(x - 6.0 + i * 4.0, -2.3, -880.0), TextureLib.concrete(3))
+	evac_point = Vector3(x, 1.2, -884.0)
+	_landmark("Мост эвакуации", evac_point, "evac", true)
+	safe_zones.append({"pos": evac_point, "radius": 18.0})
+
+
+func _build_railway() -> void:
+	for z in [772.0, 783.0]:
+		_deco_box_at(self, Vector3(HALF * 2.2, 0.5, 3.4), Vector3(0, 0.05, z + 5.5), TextureLib.ground())
+		for i in range(46):
+			var x := -860.0 + i * 38.0
+			_deco_box_at(self, Vector3(1.5, 0.14, 2.8), Vector3(x, 0.16, z + 5.5), TextureLib.wood(true))
+
+
+# =====================================================================
+#  Огонь, контейнеры, поиск места
+# =====================================================================
 
 func _fire_at(pos: Vector3, size: float) -> void:
 	var fire := FireSource.new()
@@ -482,6 +1545,10 @@ func _fire_at(pos: Vector3, size: float) -> void:
 	add_child(fire)
 	fire.setup(size)
 	fires.append(fire)
+
+
+func _landmark(title: String, pos: Vector3, kind: String, hidden: bool = false, zone: bool = false) -> void:
+	landmarks.append({"name": title, "pos": pos, "kind": kind, "hidden": hidden, "zone": zone})
 
 
 func _make_label(text: String, pos: Vector3, kind: String = "concrete") -> void:
@@ -500,214 +1567,20 @@ func _make_label(text: String, pos: Vector3, kind: String = "concrete") -> void:
 	add_child(label)
 
 
-# =====================================================================
-#  Особые места
-# =====================================================================
-
-func _build_landmark(lm: Dictionary) -> void:
-	var center := _block_center(int(lm["bx"]), int(lm["bz"]))
-	var id := String(lm["id"])
-	var table := String(lm["table"])
-	match id:
-		"park":
-			_build_park(center)
-		"home":
-			_build_home(center)
-		"hospital":
-			_make_building(center, 46.0, 34.0, 4, table, {"label": "БОЛЬНИЦА", "light": true, "loot": 7})
-			_rubble(center + Vector3(30, 0, 20), 12.0, 6)
-			_landmark("Больница", center, "hospital")
-		"supermarket":
-			_make_building(center, 40.0, 30.0, 1, table, {"label": "СУПЕРМАРКЕТ", "light": true, "loot": 8})
-			_landmark("Супермаркет", center, "shop")
-		"school":
-			_make_building(center, 38.0, 28.0, 3, table, {"label": "ШКОЛА №7", "light": true, "loot": 6})
-			_landmark("Школа", center, "school")
-		"police":
-			_make_building(center, 32.0, 26.0, 2, table, {"label": "ПОЛИЦИЯ", "light": false, "loot": 5})
-			_landmark("Полиция", center, "police")
-		"factory":
-			_build_factory(center, table)
-		"metro":
-			_build_metro(center, table)
-		"dog_yard", "shelter":
-			pass  # строятся отдельными функциями ниже
-		_:
-			_make_building(center, 30.0, 24.0, 2, table, {})
-
-
-func _landmark(title: String, pos: Vector3, kind: String, hidden: bool = false) -> void:
-	landmarks.append({"name": title, "pos": pos, "kind": kind, "hidden": hidden})
-
-
-func _build_park(center: Vector3) -> void:
-	var grass := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(BLOCK_SIZE - 4.0, 0.1, BLOCK_SIZE - 4.0)
-	grass.mesh = box
-	grass.material_override = _mat("grass", Color(0.15, 0.2, 0.13), 1.0)
-	grass.position = Vector3(center.x, 0.06, center.z)
-	add_child(grass)
-
-	for i in range(26):
-		_make_tree(center + Vector3(rng.randf_range(-52, 52), 0, rng.randf_range(-52, 52)))
-	for i in range(4):
-		_cover(center + Vector3(rng.randf_range(-45, 45), 0, rng.randf_range(-45, 45)))
-	_spawn_container(center + Vector3(12, 0.3, -8), "park", "bag")
-	_spawn_container(center + Vector3(-20, 0.3, 16), "park", "bag")
-	_spawn_container(center + Vector3(-4, 0.3, 30), "park", "trash")
-	_landmark("Парк", center, "park")
-
-
-func _make_tree(pos: Vector3) -> void:
-	var root := Node3D.new()
-	root.position = Vector3(pos.x, 0, pos.z)
-	add_child(root)
-	var trunk := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.2
-	cyl.bottom_radius = 0.3
-	cyl.height = rng.randf_range(3.0, 5.0)
-	trunk.mesh = cyl
-	trunk.material_override = _mat("bark", Color(0.2, 0.16, 0.12), 1.0)
-	trunk.position = Vector3(0, cyl.height * 0.5, 0)
-	root.add_child(trunk)
-	var crown := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = rng.randf_range(1.6, 2.6)
-	sphere.height = sphere.radius * 1.7
-	crown.mesh = sphere
-	crown.material_override = _mat("leaves", Color(0.16, 0.22, 0.14), 1.0)
-	crown.position = Vector3(0, cyl.height + sphere.radius * 0.4, 0)
-	root.add_child(crown)
-
-
-func _build_home(center: Vector3) -> void:
-	home_point = center
-	_make_building(center, 30.0, 24.0, 6, "apartments", {"label": "ТВОЙ ДОМ", "light": true, "loot": 4})
-	spawn_point = center + Vector3(0, 1.4, 21.0)
-	_landmark("Твой дом", center, "home")
-	# соседние дома квартала
-	_make_building(center + Vector3(40, 0, 0), 24.0, 22.0, 5, "apartments", {})
-	_make_building(center + Vector3(-40, 0, 0), 22.0, 20.0, 3, "apartments", {})
-	_rubble(center + Vector3(0, 0, 34), 14.0, 8)
-	_cover(center + Vector3(10, 0, 30))
-
-
-func _build_factory(center: Vector3, table: String) -> void:
-	_make_building(center, 52.0, 40.0, 1, table, {"label": "ЗАВОД", "loot": 9})
-	for i in range(2):
-		var chimney := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 1.4
-		cyl.bottom_radius = 2.2
-		cyl.height = 26.0
-		chimney.mesh = cyl
-		chimney.material_override = _mat("brick", Color(0.32, 0.2, 0.17), 1.0)
-		chimney.position = center + Vector3(-14 + i * 28, 13.0, -28)
-		add_child(chimney)
-	_landmark("Завод", center, "factory")
-	_fire_at(center + Vector3(-20, 0, 24), 1.5)
-
-
-func _build_metro(center: Vector3, table: String) -> void:
-	_make_building(center, 30.0, 22.0, 1, table, {"label": "МЕТРО", "light": true, "loot": 5})
-	trader_point = center + Vector3(9.0, 0.2, -6.0)
-	safe_zones.append({"pos": center, "radius": 16.0})
-	# лавки у входа
-	for i in range(3):
-		var bench := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(2.4, 0.45, 0.6)
-		bench.mesh = box
-		bench.material_override = _mat("bench", Color(0.28, 0.24, 0.2), 1.0)
-		bench.position = center + Vector3(-8 + i * 8, 0.25, 14)
-		add_child(bench)
-	_landmark("Метро", center, "metro")
-
-
-func _build_evac() -> void:
-	evac_point = Vector3(0, 1.2, -955)
-	var mat := _mat("sandbag", Color(0.34, 0.31, 0.24), 1.0)
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	add_child(body)
-	for i in range(6):
-		var bag := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(2.2, 0.5, 0.8)
-		bag.mesh = box
-		bag.material_override = mat
-		bag.position = Vector3(-14 + i * 5.4, 0.25 + (i % 2) * 0.5, -962)
-		body.add_child(bag)
-	_cover(evac_point + Vector3(-6, 0, 2))
-	_cover(evac_point + Vector3(6, 0, 2))
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.85, 0.6)
-	light.light_energy = 3.0
-	light.omni_range = 30.0
-	light.position = Vector3(0, 6, -958)
-	add_child(light)
-	_make_label("МОСТ  ·  ЭВАКУАЦИЯ", Vector3(0, 5.0, -952), "neon")
-	_landmark("Мост эвакуации", Vector3(0, 1.2, -958), "evac", true)
-
-
-func _build_dog_yard() -> void:
-	var center := _block_center(5, 10)
-	dog_point = center + Vector3(4.0, 0.2, 6.0)
-	_make_ruin(center + Vector3(-10, 0, -8), Vector3(22.0, 4.0, 16.0), "private", true)
-	# будка
-	var hut := Node3D.new()
-	hut.position = center + Vector3(10, 0, 10)
-	add_child(hut)
-	var hut_body := StaticBody3D.new()
-	hut_body.collision_layer = 1
-	hut.add_child(hut_body)
-	_wall(hut_body, Vector3(0, 0.55, 0), Vector3(1.6, 1.1, 1.4), _mat("doghouse", Color(0.3, 0.22, 0.15), 1.0))
-	_wall(hut_body, Vector3(0, 1.2, 0), Vector3(1.9, 0.2, 1.7), _mat("doghouse", Color(0.26, 0.19, 0.13), 1.0))
-	_spawn_container(center + Vector3(-16, 0.3, 4), "private", "crate")
-	_spawn_container(center + Vector3(14, 0.3, -12), "private", "trash")
-	_fire_at(center + Vector3(-24, 0, 18), 0.8)
-	_landmark("Двор с собакой", center, "dog")
-
-
-func _build_shelter_house() -> void:
-	var center := _block_center(4, 12)
-	_make_building(center, 16.0, 14.0, 1, "private", {"loot": 2})
-	var site := ShelterSite.new()
-	site.position = center + Vector3(0, 0.05, -2.0)
-	add_child(site)
-	site.setup(shelter_sites.size(), "Разрушенный дом")
-	shelter_sites.append(site)
-	_landmark("Разрушенный дом", center, "shelter")
-	var fire := FireSource.new()
-	fire.position = center + Vector3(10, 0.05, 10)
-	add_child(fire)
-	fire.setup(0.7)
-	fires.append(fire)
-
-
-# =====================================================================
-#  Тайники и поиск
-# =====================================================================
-
 func _container_kind(table: String) -> String:
 	match table:
 		"hospital":
 			return "cabinet"
 		"supermarket":
 			return "shelf"
-		"school":
+		"school", "police":
 			return "locker"
-		"police":
-			return "locker"
-		"metro":
-			return "shelf"
 		"park":
 			return "bag"
 		"ruins":
 			return "trash"
+		"private":
+			return "crate"
 		_:
 			return "crate"
 
@@ -781,8 +1654,57 @@ func random_spawn_point(around: Vector3, min_dist: float = 35.0, max_dist: float
 		var angle := rng.randf_range(0.0, TAU)
 		var dist := rng.randf_range(min_dist, max_dist)
 		var pos := around + Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
-		pos.x = clampf(pos.x, -WORLD_HALF + 30.0, WORLD_HALF - 30.0)
-		pos.z = clampf(pos.z, -WORLD_HALF + 30.0, WORLD_HALF - 30.0)
+		pos.x = clampf(pos.x, -HALF + 30.0, HALF - 30.0)
+		pos.z = clampf(pos.z, -HALF + 30.0, HALF - 30.0)
 		if not in_safe_zone(pos):
 			return Vector3(pos.x, 1.2, pos.z)
 	return around + Vector3(0, 1.2, 40)
+
+
+# =====================================================================
+#  Названия мест
+# =====================================================================
+
+func street_name_at(pos: Vector3) -> String:
+	var best := ""
+	var best_dist := 16.0
+	for street in STREETS_X:
+		var d := absf(float(street["x"]) - pos.x)
+		if d < best_dist:
+			best_dist = d
+			best = String(street["name"])
+	for street in STREETS_Z:
+		var d := absf(float(street["z"]) - pos.z)
+		if d < best_dist:
+			best_dist = d
+			best = String(street["name"])
+	return best
+
+
+func district_name_at(pos: Vector3) -> String:
+	var best_name := ""
+	var best_dist := 95.0
+	for lm in landmarks:
+		if String(lm.get("kind", "")) == "home":
+			continue
+		var lp: Vector3 = lm.get("pos", Vector3.ZERO)
+		var d := Vector2(lp.x - pos.x, lp.z - pos.z).length()
+		if d < best_dist:
+			best_dist = d
+			best_name = String(lm.get("name", ""))
+	if best_name != "":
+		return best_name
+	if pos.z > 700.0:
+		return "Станция"
+	if pos.x < -450.0 and pos.z > 300.0:
+		return "Частный сектор"
+	if pos.x > 420.0:
+		return "Промзона"
+	var street := street_name_at(pos)
+	if street != "":
+		return street
+	if absf(pos.x) < 260.0 and absf(pos.z) < 260.0:
+		return "Центр"
+	if Vector2(pos.x, pos.z).length() > 820.0:
+		return "Окраина"
+	return "Бутурлиновка"
