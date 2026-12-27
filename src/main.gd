@@ -731,9 +731,11 @@ func _run_smoke_test() -> void:
 	await get_tree().create_timer(0.2).timeout
 
 	# 8. убежище: материалы, обустройство, улучшение, сон
-	GameState.inventory.clear()  # проверяем убежище, а не лимит веса
-	for material in [["planks", 12], ["nails", 12], ["cloth", 6], ["scrap", 10], ["wood", 10], ["rope", 4]]:
-		GameState.add_item(String(material[0]), int(material[1]), true)
+	# материалы кладём напрямую: проверяем убежище, а не лимит веса
+	GameState.inventory.clear()
+	for material in [["planks", 14], ["nails", 14], ["cloth", 8], ["scrap", 8], ["wood", 8], ["rope", 4]]:
+		GameState.inventory.append({"id": String(material[0]), "count": int(material[1])})
+	GameState.inventory_changed.emit()
 	if not world.shelter_sites.is_empty():
 		var site: ShelterSite = world.shelter_sites[0]
 		player.global_position = site.global_position + Vector3(0, 0.3, 1.6)
