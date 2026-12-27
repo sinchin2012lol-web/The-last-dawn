@@ -577,6 +577,8 @@ func add_item(id: String, count: int = 1, silent: bool = false) -> int:
 		msg("+ %s ×%d (%s)" % [ItemsDB.item_name(id), can_take, weight_string(id, can_take)], "pickup")
 		SFX.play("pickup", -6.0)
 	inventory_changed.emit()
+	if ItemsDB.kind_of(id) in ["weapon", "melee"]:
+		auto_equip()
 	return count - can_take
 
 
@@ -646,6 +648,16 @@ func use_item(id: String) -> void:
 		equipped = id
 		inventory_changed.emit()
 		msg("В руке — %s." % ItemsDB.item_name(id))
+		return
+	if kind == "clothes":
+		msg("%s работает, пока лежит в рюкзаке." % ItemsDB.item_name(id))
+		return
+	if kind == "tool":
+		msg(ItemsDB.describe(id))
+		return
+	if kind == "story":
+		msg(ItemsDB.describe(id), "story")
+		add_stat("morale", 6.0)
 		return
 	if data.has("health"):
 		add_stat("health", float(data["health"]))
