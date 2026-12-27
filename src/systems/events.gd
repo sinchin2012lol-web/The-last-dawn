@@ -7,7 +7,7 @@ var player: Player
 var world: WorldBuilder
 
 var _rng := RandomNumberGenerator.new()
-var _shell_timer := 150.0
+var _shell_timer := 220.0
 var _raid_timer := 420.0
 var _small_timer := 200.0
 var _shelling := false
@@ -32,7 +32,7 @@ func _process(delta: float) -> void:
 	_shell_timer -= delta
 	if _shell_timer <= 0.0 and not _shelling:
 		var diff := float(GameState.difficulty_cfg().get("raiders", 1.0))
-		_shell_timer = _rng.randf_range(150.0, 320.0) / maxf(diff, 0.5)
+		_shell_timer = _rng.randf_range(230.0, 420.0) / maxf(diff, 0.5)
 		_start_shelling()
 
 	_raid_timer -= delta
@@ -56,7 +56,7 @@ func _start_shelling() -> void:
 	_shelling = true
 	GameState.msg("Где-то на севере бьют орудия. Воздух становится тяжёлым.", "bad")
 	SFX.play("explosion", -18.0, 0.65)
-	_quiet_until = GameState.play_time + 2.0
+	_quiet_until = GameState.play_time + 45.0
 	_run_shelling(_rng.randi_range(3, 6))
 
 

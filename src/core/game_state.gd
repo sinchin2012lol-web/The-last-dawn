@@ -55,7 +55,7 @@ var time_of_day: float = 8.0
 var stats := {
 	"health": 100.0,
 	"food": 82.0,
-	"water": 74.0,
+	"water": 80.0,
 	"energy": 88.0,
 	"warmth": 66.0,
 	"morale": 52.0,
@@ -445,8 +445,8 @@ func tick(delta: float, ctx: Dictionary) -> void:
 		stats["water"] -= 0.03 * delta * mult
 		stats["morale"] += 0.01 * delta
 	else:
-		stats["food"] -= 0.0434 * delta * mult * (1.25 if sprinting else 1.0)
-		stats["water"] -= 0.058 * delta * mult * (1.2 if sprinting else 1.0)
+		stats["food"] -= 0.0380 * delta * mult * (1.25 if sprinting else 1.0)
+		stats["water"] -= 0.0500 * delta * mult * (1.2 if sprinting else 1.0)
 		var energy_rate := 0.053
 		if sprinting:
 			energy_rate += 0.2

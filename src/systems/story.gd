@@ -15,6 +15,7 @@ var _evac_choice_open := false
 var _dog_note_shown := false
 var _waiting_radio_tip := false
 var _evac_locked_until := 0.0
+var _night_hint_shown := false
 
 
 func setup(main_ref: Node, player_ref: Player, world_ref: WorldBuilder) -> void:
@@ -57,6 +58,11 @@ func _process(delta: float) -> void:
 	if GameState.ending_id != "" and not GameState.free_play:
 		return
 	_timer += delta
+
+	if not _night_hint_shown and not bool(GameState.shelter["found"]) and GameState.time_of_day > 19.5:
+		_night_hint_shown = true
+		GameState.msg("Темнеет. Нужно найти дом, где можно закрыть дверь и переночевать.", "warn")
+		GameState.msg("На карте (M) отмечен разрушенный дом на юге — там можно устроить убежище.", "info")
 
 	match _stage:
 		0:
