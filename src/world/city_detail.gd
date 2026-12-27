@@ -616,7 +616,7 @@ static func weeds(parent: Node3D, pos: Vector3, rng: RandomNumberGenerator) -> v
 		var h := rng.randf_range(0.3, 0.95)
 		var px := pos.x + rng.randf_range(-0.7, 0.7)
 		var pz := pos.z + rng.randf_range(-0.7, 0.7)
-		box(parent, Vector3(0.05, h, 0.05), Vector3(px, h * 0.5, pz), mat,
+		box(parent, Vector3(0.05, h, 0.05), Vector3(px, pos.y + h * 0.5, pz), mat,
 			Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3)))
 
 
@@ -626,7 +626,7 @@ static func leaf_pile(parent: Node3D, pos: Vector3, rng: RandomNumberGenerator) 
 	var r := rng.randf_range(0.8, 2.0)
 	for i in range(rng.randi_range(5, 11)):
 		box(parent, Vector3(rng.randf_range(0.1, 0.26), 0.02, rng.randf_range(0.1, 0.24)),
-			Vector3(pos.x + rng.randf_range(-r, r), 0.03, pos.z + rng.randf_range(-r, r)),
+			Vector3(pos.x + rng.randf_range(-r, r), pos.y + 0.03, pos.z + rng.randf_range(-r, r)),
 			TextureLib.fabric(colors[rng.randi() % colors.size()]), Vector3(0, rng.randf_range(0, TAU), 0))
 
 
