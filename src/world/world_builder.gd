@@ -742,7 +742,7 @@ func nearest_container(pos: Vector3, max_dist: float = 25.0) -> LootNode:
 	for node in containers:
 		if not is_instance_valid(node) or node.searched:
 			continue
-		var d := node.global_position.distance_to(pos)
+		var d: float = node.global_position.distance_to(pos)
 		if d < best_dist:
 			best_dist = d
 			best = node
@@ -754,7 +754,7 @@ func nearest_fire_distance(pos: Vector3) -> float:
 	for fire in fires:
 		if not is_instance_valid(fire):
 			continue
-		var d := fire.global_position.distance_to(pos)
+		var d: float = fire.global_position.distance_to(pos)
 		if d < best:
 			best = d
 	return best

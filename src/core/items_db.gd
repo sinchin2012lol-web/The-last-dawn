@@ -303,7 +303,7 @@ func roll(table_name: String, rng: RandomNumberGenerator, boost: float = 1.0) ->
 		if rng.randf() <= chance:
 			var lo := int(entry.get("min", 1))
 			var hi := int(entry.get("max", 1))
-			var count := rng.randi_range(lo, max(lo, hi))
+			var count := rng.randi_range(lo, maxi(lo, hi))
 			if count > 0:
 				result.append({"id": String(entry.get("id", "")), "count": count})
 	return result

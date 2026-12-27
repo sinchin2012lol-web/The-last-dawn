@@ -20,6 +20,23 @@ ItemsDB="*res://src/core/items_db.gd"
 SFX="*res://src/core/sfx.gd"
 GameState="*res://src/core/game_state.gd"
 
+[debug]
+
+gdscript/warnings/inference_on_variant=1
+gdscript/warnings/unsafe_method_access=0
+gdscript/warnings/unsafe_property_access=0
+gdscript/warnings/unsafe_cast=0
+gdscript/warnings/unsafe_call_argument=0
+gdscript/warnings/untyped_declaration=0
+gdscript/warnings/return_value_discarded=0
+gdscript/warnings/integer_division=0
+gdscript/warnings/narrowing_conversion=0
+gdscript/warnings/shadowed_variable=0
+gdscript/warnings/unused_parameter=0
+gdscript/warnings/unused_variable=0
+gdscript/warnings/unused_local_constant=0
+gdscript/warnings/standalone_expression=0
+
 [display]
 
 window/size/viewport_width=1600

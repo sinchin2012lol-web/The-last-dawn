@@ -591,7 +591,7 @@ func remove_item(id: String, count: int = 1) -> bool:
 		var entry: Dictionary = inventory[idx]
 		if String(entry.get("id", "")) == id:
 			var have := int(entry.get("count", 0))
-			var take := min(have, left)
+			var take := mini(have, left)
 			entry["count"] = have - take
 			left -= take
 			if int(entry["count"]) <= 0:

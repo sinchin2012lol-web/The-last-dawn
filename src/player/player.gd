@@ -117,9 +117,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not control_enabled:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var motion := event as InputEventMouseMotion
 		var sens := GameState.mouse_sensitivity * 3.0
-		rotate_y(-deg_to_rad(event.relative.x * sens))
-		var dy := event.relative.y * sens
+		rotate_y(-deg_to_rad(motion.relative.x * sens))
+		var dy := motion.relative.y * sens
 		if GameState.invert_y:
 			dy = -dy
 		pitch = clampf(pitch - dy, -85.0, 85.0)

@@ -321,7 +321,7 @@ func _attack_behavior(delta: float) -> void:
 		_target = null
 		_mode = "follow"
 		return
-	var to_target := _target.global_position - global_position
+	var to_target: Vector3 = _target.global_position - global_position
 	var dist := Vector2(to_target.x, to_target.z).length()
 	if dist > 22.0:
 		_target = null
