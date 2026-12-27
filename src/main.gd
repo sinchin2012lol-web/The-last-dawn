@@ -43,7 +43,8 @@ func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	print("«Последний рассвет» 0.3.0 — главное меню готово")
+	_write_startup_log()
+	print("«Последний рассвет» 0.3.1 — главное меню готово")
 	if _smoke_requested():
 		smoke_mode = true
 		call_deferred("_run_smoke_test")
@@ -52,6 +53,34 @@ func _ready() -> void:
 # =====================================================================
 #  Окружение
 # =====================================================================
+
+## Пишем рядом с exe (и в user://) сведения о системе: если у кого-то игра не
+## запускается, этот файл показывает, что за ОС, видеокарта и драйвер.
+func _write_startup_log() -> void:
+	var lines := PackedStringArray()
+	lines.append("Последний рассвет %s" % String(ProjectSettings.get_setting("config/version", "?")))
+	lines.append("ОС: %s %s (%s)" % [OS.get_name(), OS.get_version(), OS.get_processor_name()])
+	lines.append("Ядер CPU: %d" % OS.get_processor_count())
+	lines.append("Godot: %s" % String(Engine.get_version_info().get("string", "?")))
+	lines.append("Метод рендера: %s" % RenderingServer.get_current_rendering_method())
+	lines.append("Драйвер рендера: %s" % RenderingServer.get_current_rendering_driver_name())
+	lines.append("Видеокарта: %s (%s)" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor()])
+	lines.append("Экран: %d x %d" % [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y])
+	var text := "\n".join(lines) + "\n"
+	var paths := ["user://last_dawn_log.txt"]
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	if exe_dir != "":
+		paths.append(exe_dir.path_join("last_dawn_log.txt"))
+	for path in paths:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		if file != null:
+			file.store_string(text)
+			file.close()
+	print("Последний рассвет: %s, %s, %s" % [
+		RenderingServer.get_current_rendering_method(),
+		RenderingServer.get_video_adapter_name(),
+		OS.get_name()])
+
 
 func _setup_environment() -> void:
 	sky_material = ProceduralSkyMaterial.new()
@@ -191,11 +220,13 @@ func apply_graphics_quality() -> void:
 	env.ssil_enabled = quality > 1
 	env.ssr_enabled = quality > 1
 	env.glow_enabled = quality > 0
-	env.volumetric_fog_enabled = quality > 0
-	env.volumetric_fog_density = 0.018 if quality > 1 else 0.009
+	env.volumetric_fog_enabled = quality > 1
+	env.volumetric_fog_density = 0.016 if quality > 1 else 0.0
 	env.adjustment_enabled = true
 	if sun != null:
-		sun.shadow_blur = 1.2 if quality > 0 else 0.0
+		sun.shadow_enabled = quality > 0
+		sun.directional_shadow_max_distance = 220.0 if quality > 1 else 110.0
+		sun.shadow_blur = 1.2 if quality > 1 else 0.5
 
 
 func _setup_systems() -> void:
@@ -358,6 +389,29 @@ func _on_settings_changed() -> void:
 		player.camera.fov = GameState.fov
 
 
+## Первые секунды игры мерим FPS: если компьютер не тянет — сами снижаем качество.
+func _probe_performance() -> void:
+	if smoke_mode:
+		return
+	await get_tree().create_timer(4.0).timeout
+	await get_tree().create_timer(3.0).timeout
+	if player == null or not is_instance_valid(player):
+		return
+	var fps := Engine.get_frames_per_second()
+	print("PERF: %.0f fps, качество=%d" % [fps, GameState.graphics_quality])
+	var target := GameState.graphics_quality
+	if fps < 28.0:
+		target = 0
+	elif fps < 46.0:
+		target = mini(target, 1)
+	if target < GameState.graphics_quality:
+		GameState.graphics_quality = target
+		apply_graphics_quality()
+		GameState.save_settings()
+		var names := ["низкое", "среднее", "высокое"]
+		GameState.msg("Для плавности включена графика «%s». Вернуть можно в настройках." % String(names[target]), "info")
+
+
 func _enter_game() -> void:
 	apply_graphics_quality()
 	if player != null and is_instance_valid(player) and player.camera != null:
@@ -373,6 +427,7 @@ func _enter_game() -> void:
 	day_night.update()
 	if not smoke_mode and not bool(GameState.flag("intro_seen")):
 		story.start()
+	_probe_performance()
 
 
 # =====================================================================
@@ -691,6 +746,20 @@ func _run_smoke_test() -> void:
 		world.surface_at(Vector3(150.0, 0.0, 140.0)),
 		world.surface_at(Vector3(road_x, 0.0, 0.0)),
 		world.surface_at(Vector3(700.0, 0.0, 700.0))])
+	# дождь не должен идти сквозь крышу
+	GameState.weather = "rain"
+	weather._set_weather("rain", false)
+	player.teleport(world.spawn_point + Vector3(0.0, 0.0, 22.0))
+	await get_tree().create_timer(0.7).timeout
+	var rain_outside: bool = weather.rain.emitting
+	player.teleport(world.spawn_point)
+	await get_tree().create_timer(0.7).timeout
+	var rain_inside: bool = weather.rain.emitting
+	print("SMOKE: дождь на улице=%s, под крышей=%s" % [str(rain_outside), str(rain_inside)])
+	print("SMOKE: узлов в мире=%d, мешей=%d, лог запуска=%s" % [
+		world.find_children("*", "", true, false).size(),
+		world.find_children("*", "MeshInstance3D", true, false).size(),
+		str(FileAccess.file_exists("user://last_dawn_log.txt"))])
 	print("SMOKE: звуки: шаги=%s дыхание=%s, фонарь в руке=%s" % [
 		str(SFX.SOUNDS.has("step_wood_1") and SFX.SOUNDS.has("step_water_1")),
 		str(SFX.SOUNDS.has("breath_calm") and SFX.SOUNDS.has("breath_cold")),

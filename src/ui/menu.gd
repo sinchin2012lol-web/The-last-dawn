@@ -14,6 +14,10 @@ var _backdrop: MenuBackdrop
 var _continue_button: Button
 var _play_button: Button
 var _status_line: Label
+var _title_a: Label
+var _title_b: Label
+var _rule: ColorRect
+var _menu_time := 0.0
 var _difficulty_chip: Label
 var _sub_layer: Control
 
@@ -21,6 +25,18 @@ var _sub_layer: Control
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
+
+
+func _process(delta: float) -> void:
+	_menu_time += delta
+	# дыхание логотипа и пульс линии под ним
+	if _title_a != null:
+		var glow := 0.9 + 0.1 * sin(_menu_time * 1.1)
+		_title_a.modulate = Color(1.0, glow, glow * 0.94, 1.0)
+	if _title_b != null:
+		_title_b.modulate = Color(1.0, 1.0, 1.0, 0.88 + 0.12 * sin(_menu_time * 1.1 + 0.6))
+	if _rule != null:
+		_rule.color = Color(1.0, 0.7, 0.38, 0.35 + 0.25 * sin(_menu_time * 1.6))
 
 
 # =====================================================================
@@ -96,15 +112,29 @@ func _left_column() -> Control:
 
 	column.add_child(UITheme.spacer(10))
 
-	var title_a := UITheme.label("ПОСЛЕДНИЙ", 58, Color(1.0, 0.82, 0.5))
-	title_a.add_theme_constant_override("outline_size", 8)
-	title_a.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-	column.add_child(title_a)
+	_title_a = UITheme.label("ПОСЛЕДНИЙ", 66, Color(1.0, 0.8, 0.46))
+	_title_a.add_theme_constant_override("outline_size", 10)
+	_title_a.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	column.add_child(_title_a)
 
-	var title_b := UITheme.label("РАССВЕТ", 58, Color(0.93, 0.9, 0.85))
-	title_b.add_theme_constant_override("outline_size", 8)
-	title_b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-	column.add_child(title_b)
+	_title_b = UITheme.label("РАССВЕТ", 66, Color(0.95, 0.92, 0.88))
+	_title_b.add_theme_constant_override("outline_size", 10)
+	_title_b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	column.add_child(_title_b)
+
+	_rule = ColorRect.new()
+	_rule.color = Color(1.0, 0.7, 0.38, 0.55)
+	_rule.custom_minimum_size = Vector2(300, 2)
+	_rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_rule)
+
+	column.add_child(UITheme.spacer(4))
+
+	var tagline := UITheme.label("ГОРОД, КОТОРЫЙ ЕЩЁ ДЫШИТ", 12, Color(0.9, 0.58, 0.3))
+	tagline.add_theme_constant_override("outline_size", 4)
+	tagline.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	column.add_child(tagline)
 
 	column.add_child(UITheme.spacer(6))
 
@@ -152,7 +182,7 @@ func _left_column() -> Control:
 	_status_line.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	column.add_child(_status_line)
 
-	var version := UITheme.label("версия 0.3.0 · Godot 4.4 · офлайн", 12, Color(0.5, 0.48, 0.44))
+	var version := UITheme.label("версия 0.3.1 · Godot 4.4 · офлайн", 12, Color(0.5, 0.48, 0.44))
 	version.add_theme_constant_override("outline_size", 4)
 	version.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	column.add_child(version)
@@ -549,7 +579,7 @@ func _open_about() -> void:
 		+ "Город — стилизованная Бутурлиновка: площадь Воли со Спасо-Преображенским собором "
 		+ "и РДК «Октябрь», улицы Ленина, Красная, Дорожная, переулок 9 Января с «Арбатом», "
 		+ "райбольница, рынок, ЛВЗ, элеватор, парк «Графский» и река Осередь.\n\n"
-		+ "Версия 0.3.0. Движок Godot 4.4. Игра работает офлайн.",
+		+ "Версия 0.3.1. Движок Godot 4.4. Игра работает офлайн.",
 		15, UITheme.TEXT)
 	text.custom_minimum_size = Vector2(600, 0)
 	box.add_child(text)

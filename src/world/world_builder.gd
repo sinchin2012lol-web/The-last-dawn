@@ -414,6 +414,24 @@ func _deco_box_at(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, ro
 	mesh.material_override = mat
 	mesh.position = pos
 	mesh.rotation = rot
+	# мелкий декор не отбрасывает тени: это самый дорогой проход рендера
+	if size.x * size.y * size.z < 0.25:
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mesh)
+	return mesh
+
+
+func _deco_cylinder_at(parent: Node3D, base: Vector3, radius: float, height: float, mat: Material) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius * 1.08
+	cyl.height = height
+	cyl.radial_segments = 8
+	mesh.mesh = cyl
+	mesh.material_override = mat
+	mesh.position = base + Vector3(0, height * 0.5, 0)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mesh)
 	return mesh
 
@@ -739,6 +757,39 @@ func _make_house(center: Vector3, w: float, d: float, floors: int, table: String
 	if opts.has("label"):
 		_make_label(String(opts["label"]), root.position + Vector3(0, h + 1.2 + (floors - 1) * 3.0 + 1.2, d * 0.5 + 0.7))
 
+	# цоколь, карниз, парапет, водостоки
+	var top_y := h + float(maxi(floors - 1, 0)) * 3.0
+	var trim_mat := TextureLib.concrete(3)
+	var plinth_y := 0.45
+	_deco_box_at(root, Vector3(w + 0.26, 0.9, 0.18), Vector3(0, plinth_y, d * 0.5 + 0.07), trim_mat)
+	_deco_box_at(root, Vector3(w + 0.26, 0.9, 0.18), Vector3(0, plinth_y, -d * 0.5 - 0.07), trim_mat)
+	_deco_box_at(root, Vector3(0.18, 0.9, d + 0.26), Vector3(-w * 0.5 - 0.07, plinth_y, 0), trim_mat)
+	_deco_box_at(root, Vector3(0.18, 0.9, d + 0.26), Vector3(w * 0.5 + 0.07, plinth_y, 0), trim_mat)
+	# карниз на каждом этаже
+	for f in range(1, floors + 1):
+		var cy := h + float(f - 1) * 3.0 - 0.04
+		_deco_box_at(root, Vector3(w + 0.5, 0.16, 0.24), Vector3(0, cy, d * 0.5 + 0.1), trim_mat)
+		_deco_box_at(root, Vector3(w + 0.5, 0.16, 0.24), Vector3(0, cy, -d * 0.5 - 0.1), trim_mat)
+	# парапет на крыше
+	var parapet_mat: Material = wall_mat
+	_deco_box_at(root, Vector3(w + 0.6, 0.7, 0.22), Vector3(0, top_y + 0.45, d * 0.5 + 0.2), parapet_mat)
+	_deco_box_at(root, Vector3(w + 0.6, 0.7, 0.22), Vector3(0, top_y + 0.45, -d * 0.5 - 0.2), parapet_mat)
+	_deco_box_at(root, Vector3(0.22, 0.7, d + 0.6), Vector3(-w * 0.5 - 0.2, top_y + 0.45, 0), parapet_mat)
+	_deco_box_at(root, Vector3(0.22, 0.7, d + 0.6), Vector3(w * 0.5 + 0.2, top_y + 0.45, 0), parapet_mat)
+	# водосточные трубы по углам
+	var pipe_mat := TextureLib.metal(true)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_deco_cylinder_at(root, Vector3(sx * (w * 0.5 + 0.16), 0.1, sz * (d * 0.5 + 0.16)), 0.075, top_y - 0.1, pipe_mat)
+	# проводка по фасаду
+	var cable := CityDetail.dark_mat()
+	_deco_box_at(root, Vector3(0.05, 0.05, d * 0.9), Vector3(w * 0.5 + 0.24, h + 0.4, 0), cable)
+
+	# вывеска магазина
+	if table == "supermarket":
+		var sign_mat: Material = TextureLib.emissive(Color(0.6, 0.72, 0.55), 0.6)
+		_deco_box_at(root, Vector3(4.4, 0.9, 0.16), Vector3(door_offset, 2.55, d * 0.5 + 0.5), sign_mat)
+
 	# балконы
 	if floors >= 2 and _detail != "low":
 		for f in range(1, floors):
@@ -767,6 +818,8 @@ func _make_house(center: Vector3, w: float, d: float, floors: int, table: String
 	if bool(opts.get("balcony", false)):
 		_deco_box_at(root, Vector3(w * 0.35, 0.12, 1.4), Vector3(0, h - 0.5, d * 0.5 + 0.7), TextureLib.concrete(2))
 
+	# склейка статики: сотни коробок → несколько мешей на материал
+	MeshBatcher.merge_static(root)
 	return root
 
 
@@ -790,16 +843,47 @@ func _facade_windows(root: Node3D, w: float, d: float, y: float, frame_mat: Mate
 
 
 func _facade_window(root: Node3D, pos: Vector3, size: Vector3, frame_mat: Material, glass_mat: Material, side: bool) -> void:
-	_deco_box_at(root, size * Vector3(1.16, 1.14, 1.0), pos, frame_mat)
-	var pane := size * Vector3(0.92, 0.86, 1.0)
+	var outward := Vector3(0, 0, 1 if pos.z > 0.0 else -1)
 	if side:
-		pane = size * Vector3(1.0, 0.86, 0.92)
-	_deco_box_at(root, pane, pos + Vector3(0, 0, 0.02 if not side else 0.0), glass_mat)
-	# откос
-	var sill := size * Vector3(1.24, 0.08, 1.3)
+		outward = Vector3(1 if pos.x > 0.0 else -1, 0, 0)
+	var dark := CityDetail.dark_mat()
+	# тёмный проём — окно кажется глубоким
+	var hole := size * Vector3(0.96, 0.96, 0.5)
 	if side:
-		sill = size * Vector3(1.3, 0.08, 1.24)
-	_deco_box_at(root, sill, pos + Vector3(0, -size.y * 0.5 + 0.04, 0), TextureLib.concrete(2))
+		hole = size * Vector3(0.5, 0.96, 0.96)
+	_deco_box_at(root, hole, pos, dark)
+	# рама
+	_deco_box_at(root, size * Vector3(1.16, 1.14, 1.0), pos + outward * 0.02, frame_mat)
+	# стекло: целое, забитое досками или с уцелевшим светом
+	var pane := size * Vector3(0.88, 0.82, 1.0)
+	if side:
+		pane = size * Vector3(1.0, 0.82, 0.88)
+	var pane_pos := pos + outward * 0.04
+	var roll := rng.randf()
+	if roll < 0.1:
+		_deco_box_at(root, pane, pane_pos, TextureLib.wood(true))
+	elif roll < 0.145:
+		_deco_box_at(root, pane, pane_pos, TextureLib.emissive(Color(0.92, 0.7, 0.42), 0.5))
+	else:
+		var pane_mesh := _deco_box_at(root, pane, pane_pos, glass_mat)
+		pane_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# переплёт крестом
+	var bar := 0.05
+	if side:
+		_deco_box_at(root, Vector3(0.05, size.y * 0.83, bar), pos + outward * 0.06, frame_mat)
+		_deco_box_at(root, Vector3(0.05, bar, size.z * 0.88), pos + outward * 0.06, frame_mat)
+	else:
+		_deco_box_at(root, Vector3(bar, size.y * 0.83, 0.05), pos + outward * 0.06, frame_mat)
+		_deco_box_at(root, Vector3(size.x * 0.88, bar, 0.05), pos + outward * 0.06, frame_mat)
+	# подоконник с металлическим отливом
+	var sill := size * Vector3(1.26, 0.055, 1.3)
+	if side:
+		sill = size * Vector3(1.3, 0.055, 1.26)
+	_deco_box_at(root, sill, pos + outward * 0.05 + Vector3(0, -size.y * 0.55, 0), TextureLib.concrete(2))
+	var drip := size * Vector3(1.2, 0.03, 1.24)
+	if side:
+		drip = size * Vector3(1.24, 0.03, 1.2)
+	_deco_box_at(root, drip, pos + outward * 0.07 + Vector3(0, -size.y * 0.58, 0), TextureLib.metal(true))
 
 
 # =====================================================================
@@ -853,6 +937,8 @@ func _make_private_house(center: Vector3, w: float, d: float) -> void:
 	if rng.randf() < 0.5:
 		for i in range(3):
 			_deco_box_at(root, Vector3(3.0, 0.25, 1.2), Vector3(rng.randf_range(-4, 4), 0.12, rng.randf_range(-4, 4)), TextureLib.grass())
+
+	MeshBatcher.merge_static(root)
 
 
 func _make_fence(center: Vector3, w: float, d: float, rot: float = 0.0) -> void:
@@ -1666,6 +1752,7 @@ func _build_spawn_house() -> void:
 	_deco_box_at(root, Vector3(0.14, 0.82, 1.15), Vector3(5.5, 1.03, -3.2), CityDetail.dark_mat())
 	_deco_box_at(root, Vector3(0.03, 0.68, 0.98), Vector3(5.4, 1.03, -3.2), TextureLib.glass(true, true))
 
+	MeshBatcher.merge_static(root)
 	spawn_point = center + Vector3(0.0, 1.35, -2.0)
 	_landmark("Квартира", center, "home")
 
