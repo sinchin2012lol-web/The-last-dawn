@@ -255,7 +255,7 @@ func _fill_center(center: Vector3) -> void:
 		var offset := Vector3(-55.0 + i * 55.0, 0, rng.randf_range(-20, 20))
 		var w := rng.randf_range(38, 52)
 		var d := rng.randf_range(13, 17)
-		var floors := [3, 4, 5, 5, 2][rng.randi() % 5]
+		var floors: int = [3, 4, 5, 5, 2][rng.randi() % 5]
 		_make_house(center + offset, w, d, floors, table, {"facade": "panel"})
 	_make_cars(center)
 
