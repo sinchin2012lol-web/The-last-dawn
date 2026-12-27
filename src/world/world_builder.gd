@@ -944,9 +944,17 @@ func _make_house(center: Vector3, w: float, d: float, floors: int, table: String
 	# верхние этажи
 	if floors > 1:
 		if _detail == "low":
-			# дальние дома: просто объём, детали тонут в тумане
+			# дальние дома: объём + дешёвые окна-накладки (тёмный проём и подоконник),
+			# чтобы силуэт не был слепой коробкой
+			var cols := maxi(2, int((w - 3.0) / 8.0))
 			for f in range(1, floors):
+				var ly := h + (f - 1) * 3.0 + 1.55
 				_deco_box_at(root, Vector3(w, 3.0, d), Vector3(0, h + (f - 1) * 3.0 + 1.5, 0), wall_mat)
+				for i in range(cols):
+					var lx := -w * 0.5 + 2.8 + float(i) * (w - 5.6) / float(maxi(cols - 1, 1))
+					for zs in [-1.0, 1.0]:
+						_deco_box_at(root, Vector3(1.4, 1.4, 0.06), Vector3(lx, ly, zs * (d * 0.5 + 0.03)), CityDetail.dark_mat())
+						_deco_box_at(root, Vector3(1.6, 0.08, 0.14), Vector3(lx, ly - 0.76, zs * (d * 0.5 + 0.06)), TextureLib.concrete(2))
 		else:
 			# настоящие проёмы по всем этажам: окно — это дыра в стене, а не наклейка
 			_no_collide = true
