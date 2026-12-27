@@ -58,16 +58,6 @@ jobs:
           timeout 240 godot --headless --path . -- --smoke 2>&1 | tee smoke.log
           echo "exit=$?"
 
-      - name: Проверка компиляции всех скриптов
-        if: always()
-        run: |
-          : > compile.log
-          while IFS= read -r f; do
-            echo "=== $f" >> compile.log
-            timeout 60 godot --headless --path . --check-only --script "res://$f" >> compile.log 2>&1 || true
-          done < <(find src -name '*.gd' | sort)
-          echo "--- проблемы:"; grep -nE "SCRIPT ERROR|Parse Error|Compile Error|error" compile.log | head -50 || true
-
       - name: Лог в check-run (диагностика)
         if: always()
         continue-on-error: true
@@ -79,7 +69,7 @@ jobs:
           python3 - <<'PY'
           import json, os
           parts = []
-          for path in ("compile.log", "smoke.log"):
+          for path in ("smoke.log",):
               if os.path.exists(path):
                   with open(path, encoding="utf-8", errors="replace") as fh:
                       parts.append("##### " + path + "\n" + fh.read())

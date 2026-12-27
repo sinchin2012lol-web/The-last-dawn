@@ -122,6 +122,10 @@ func refresh() -> void:
 	_box.add_child(close_btn)
 
 
+func establish_here() -> void:
+	_establish()
+
+
 func _establish() -> void:
 	if _site == null:
 		return

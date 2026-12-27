@@ -85,6 +85,15 @@ func _choose(action) -> void:
 	closed.emit()
 
 
+## Программный выбор варианта (используется автотестом сборки).
+func pick(index: int) -> void:
+	if index < 0 or index >= _options.size():
+		_choose(null)
+		return
+	var entry: Dictionary = _options[index]
+	_choose(entry.get("action", null))
+
+
 func close() -> void:
 	visible = false
 	is_open = false

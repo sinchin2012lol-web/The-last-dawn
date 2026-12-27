@@ -548,48 +548,114 @@ func _smoke_requested() -> bool:
 	return OS.get_cmdline_user_args().has("--smoke")
 
 
-## Автоматическая проверка сборки: строит мир, обыскивает тайник,
-## стреляет, открывает интерфейсы, сохраняет и загружает игру.
+## Автоматическая проверка сборки: строит мир, проходит сюжетный диалог,
+## обыскивает тайник, стреляет, кормит собаку, обустраивает убежище,
+## сохраняет и загружает игру. Запускается флагом --smoke (LAST_DAWN_SMOKE=1).
 func _run_smoke_test() -> void:
 	print("SMOKE: старт")
-	GameState.flags["intro_seen"] = true
-	var watchdog := get_tree().create_timer(120.0)
+	var watchdog := get_tree().create_timer(150.0)
 	watchdog.timeout.connect(func() -> void:
 		printerr("SMOKE: таймаут автотеста")
 		get_tree().quit(2))
+
 	_start_new_game("normal")
 	print("SMOKE: новая игра создана")
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(1.0).timeout
 	print("SMOKE: мир построен, контейнеров=%d, огней=%d, ориентиров=%d" % [
 		world.containers.size(), world.fires.size(), world.landmarks.size()])
+
+	# 1. сюжетный диалог (как в настоящей игре)
+	smoke_mode = false
+	story.start()
+	await get_tree().create_timer(0.4).timeout
+	print("SMOKE: сюжетный диалог открыт=%s" % str(dialog.is_open))
+	if dialog.is_open:
+		dialog.pick(0)
+	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: после диалога modal='%s' пауза=%s" % [modal, str(get_tree().paused)])
+
+	# 2. обыскать тайник
 	var container: LootNode = world.nearest_container(player.global_position, 900.0)
 	if container != null:
 		container.take_contents()
-		print("SMOKE: обыскан %s" % container.search_id)
-	print("SMOKE: интерфейс создан")
+		print("SMOKE: обыскан %s, вес %.1f кг" % [container.search_id, GameState.total_weight()])
+
+	# 3. оружие и выстрел
 	GameState.add_item("pistol", 1, true)
 	GameState.add_item("ammo_9mm", 8, true)
 	GameState.add_item("dog_food", 2, true)
 	GameState.auto_equip()
 	player.try_shoot()
 	await get_tree().create_timer(0.6).timeout
+	print("SMOKE: выстрел, оружие=%s" % GameState.equipped)
+
+	# 4. грабитель
 	spawn_raider(player.global_position + Vector3(7, 0, 3))
 	await get_tree().create_timer(1.5).timeout
+	print("SMOKE: рейдеров в мире=%d" % get_tree().get_nodes_in_group("raiders").size())
+
+	# 5. собака и диалог имени
+	dog.interact(player)
+	await get_tree().create_timer(0.4).timeout
+	print("SMOKE: диалог имени открыт=%s" % str(dialog.is_open))
+	if dialog.is_open:
+		dialog.pick(0)
+	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: собака '%s', доверие=%d" % [GameState.dog_name(), int(GameState.dog["trust"])])
+
+	# 6. инвентарь и карта
 	_open_inventory()
 	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: инвентарь modal='%s'" % modal)
 	_close_modal()
 	_open_map()
 	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: карта modal='%s'" % modal)
 	_close_modal()
-	GameState.feed_dog()
-	GameState.add_stat("food", -30.0)
+
+	# 7. пауза
+	_open_pause_menu()
+	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: пауза modal='%s'" % modal)
+	if dialog.is_open:
+		dialog.pick(0)
+	await get_tree().create_timer(0.2).timeout
+
+	# 8. убежище: материалы, обустройство, улучшение, сон
+	for material in [["planks", 12], ["nails", 12], ["cloth", 6], ["scrap", 10], ["wood", 10], ["rope", 4]]:
+		GameState.add_item(String(material[0]), int(material[1]), true)
+	if not world.shelter_sites.is_empty():
+		var site: ShelterSite = world.shelter_sites[0]
+		player.global_position = site.global_position + Vector3(0, 0.3, 1.6)
+		await get_tree().create_timer(0.2).timeout
+		_open_shelter_panel()
+		await get_tree().create_timer(0.3).timeout
+		print("SMOKE: убежище modal='%s'" % modal)
+		if modal == "shelter":
+			shelter_ui.establish_here()
+			GameState.upgrade_shelter()
+			shelter_ui.refresh()
+			print("SMOKE: уровень убежища=%d" % int(GameState.shelter["level"]))
+			shelter_ui.close()
+			await get_tree().create_timer(0.2).timeout
+	_sleep_until_morning()
+	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: после сна время=%s энергия=%d" % [GameState.time_string(), int(GameState.stats["energy"])])
+
+	# 9. погода, события, концовка-заглушка
+	GameState.weather = "rain"
 	GameState.tick(1.0, {"indoors": true, "near_fire": true, "shelter_level": 1})
 	GameState.advance_time(3.0)
+	GameState.add_stat("food", -30.0)
+	day_night.update()
+	weather._pick_weather()
+
+	# 10. сохранение и загрузка
 	GameState.save_game(player.global_position, false)
 	print("SMOKE: сохранение=%s" % str(GameState.has_save()))
 	var loaded := GameState.load_game()
 	print("SMOKE: загрузка=%s день=%d" % [str(loaded), GameState.day])
-	day_night.update()
+
 	await get_tree().create_timer(0.5).timeout
 	print("SMOKE: OK")
 	get_tree().quit(0)
