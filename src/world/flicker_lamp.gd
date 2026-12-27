@@ -10,6 +10,7 @@ var mode: int = Mode.STEADY
 var light_energy := 1.0
 var glow_color := Color(1.0, 0.84, 0.6)
 var light_range := 9.0
+var cast_shadows := true
 
 var _light: OmniLight3D
 var _bulb: MeshInstance3D
@@ -88,7 +89,7 @@ func _build() -> void:
 	_light.omni_range = light_range
 	_light.light_energy = 0.0
 	_light.light_specular = 0.35
-	_light.shadow_enabled = mode == Mode.STEADY
+	_light.shadow_enabled = cast_shadows and mode == Mode.STEADY
 	_light.shadow_bias = 0.06
 	_light.position = Vector3(0, -0.2, 0)
 	add_child(_light)

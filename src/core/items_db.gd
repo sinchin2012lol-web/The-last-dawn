@@ -75,7 +75,7 @@ const ITEMS := {
 	},
 	"batteries": {
 		"name": "Батарейки", "weight": 0.05, "kind": "tool",
-		"desc": "Две штуки. Хватает ненадолго.", "color": Color(0.3, 0.3, 0.35),
+		"desc": "Комплект для фонарика: примерно полчаса света.", "color": Color(0.3, 0.3, 0.35),
 	},
 	"matches": {
 		"name": "Спички", "weight": 0.02, "kind": "tool",

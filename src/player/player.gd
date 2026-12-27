@@ -15,6 +15,9 @@ var world: WorldBuilder
 
 var camera: Camera3D
 var flashlight: SpotLight3D
+var flash_spill: OmniLight3D
+var flash_model: Node3D
+var _lens_mat: StandardMaterial3D
 var interact_ray: RayCast3D
 var muzzle: OmniLight3D
 
@@ -29,14 +32,18 @@ var search_left := 0.0
 var search_total := 1.0
 
 var battery := 100.0
-var flash_on := false
+var flash_on := true
 
 var indoors := false
 var near_fire := false
 var wet := false
 var clothing_warmth := 0.0
 
+const STEP_VARIANTS := {"stone": 3, "grass": 2, "wood": 2, "water": 1, "rubble": 2}
+
 var _step_timer := 0.0
+var _breath_timer := 2.5
+var _pant_timer := 0.0
 var _shake := 0.0
 var _bob := 0.0
 var _slow_timer := 0.0
@@ -65,17 +72,40 @@ func _ready() -> void:
 	camera.position = Vector3(0, HEAD_Y, 0)
 	camera.fov = GameState.fov
 	camera.far = 1600.0
+	var attributes := CameraAttributesPractical.new()
+	attributes.auto_exposure_enabled = true
+	attributes.auto_exposure_min_sensitivity = 55.0
+	attributes.auto_exposure_max_sensitivity = 1100.0
+	attributes.auto_exposure_speed = 1.8
+	attributes.auto_exposure_scale = 0.9
+	camera.attributes = attributes
 	add_child(camera)
 
 	flashlight = SpotLight3D.new()
-	flashlight.light_color = Color(1.0, 0.95, 0.82)
+	flashlight.light_color = Color(1.0, 0.95, 0.84)
 	flashlight.light_energy = 0.0
-	flashlight.spot_range = 28.0
-	flashlight.spot_angle = 26.0
-	flashlight.spot_attenuation = 1.2
+	flashlight.spot_range = 46.0
+	flashlight.spot_angle = 33.0
+	flashlight.spot_angle_attenuation = 0.85
+	flashlight.spot_attenuation = 0.7
+	flashlight.light_specular = 0.5
+	flashlight.shadow_enabled = true
+	flashlight.shadow_bias = 0.03
+	flashlight.shadow_blur = 1.5
 	flashlight.rotation_degrees = Vector3(-4.0, 0.0, 0.0)
-	flashlight.position = Vector3(0.12, -0.12, -0.2)
+	flashlight.position = Vector3(0.14, -0.1, -0.1)
 	camera.add_child(flashlight)
+
+	# ближний подсвет: чтобы фонарь читался и вплотную к стенам
+	flash_spill = OmniLight3D.new()
+	flash_spill.light_color = Color(1.0, 0.92, 0.78)
+	flash_spill.light_energy = 0.0
+	flash_spill.omni_range = 4.5
+	flash_spill.omni_attenuation = 1.6
+	flash_spill.position = Vector3(0.0, -0.05, -0.3)
+	camera.add_child(flash_spill)
+
+	_build_flash_model()
 
 	muzzle = OmniLight3D.new()
 	muzzle.light_color = Color(1.0, 0.8, 0.45)
@@ -90,6 +120,87 @@ func _ready() -> void:
 	interact_ray.collide_with_areas = false
 	interact_ray.enabled = true
 	camera.add_child(interact_ray)
+
+	if GameState.has_item("flashlight"):
+		flash_on = true
+		flashlight.light_energy = 6.5
+		flash_spill.light_energy = 0.55
+	_set_flash_visuals()
+
+
+## Фонарь в руке: корпус, отражатель, светящаяся линза.
+func _build_flash_model() -> void:
+	flash_model = Node3D.new()
+	flash_model.position = Vector3(0.3, -0.24, -0.48)
+	flash_model.rotation = Vector3(-0.1, 0.16, 0.06)
+	camera.add_child(flash_model)
+
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.16, 0.17, 0.18)
+	metal.metallic = 0.75
+	metal.roughness = 0.42
+
+	var body := MeshInstance3D.new()
+	var bcyl := CylinderMesh.new()
+	bcyl.top_radius = 0.032
+	bcyl.bottom_radius = 0.036
+	bcyl.height = 0.2
+	bcyl.radial_segments = 12
+	body.mesh = bcyl
+	body.material_override = metal
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.rotation = Vector3(PI * 0.5, 0, 0)
+	body.position = Vector3(0, 0, 0.02)
+	flash_model.add_child(body)
+
+	var head := MeshInstance3D.new()
+	var hcyl := CylinderMesh.new()
+	hcyl.top_radius = 0.052
+	hcyl.bottom_radius = 0.036
+	hcyl.height = 0.07
+	hcyl.radial_segments = 14
+	head.mesh = hcyl
+	head.material_override = metal
+	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	head.rotation = Vector3(-PI * 0.5, 0, 0)
+	head.position = Vector3(0, 0, -0.1)
+	flash_model.add_child(head)
+
+	var grip := MeshInstance3D.new()
+	var gbox := BoxMesh.new()
+	gbox.size = Vector3(0.045, 0.09, 0.05)
+	grip.mesh = gbox
+	grip.material_override = TextureLib.metal(true)
+	grip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	grip.position = Vector3(0, -0.06, 0.05)
+	flash_model.add_child(grip)
+
+	_lens_mat = StandardMaterial3D.new()
+	_lens_mat.albedo_color = Color(1.0, 0.96, 0.86)
+	_lens_mat.emission_enabled = true
+	_lens_mat.emission = Color(1.0, 0.95, 0.82)
+	_lens_mat.emission_energy_multiplier = 2.4
+	_lens_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var lens := MeshInstance3D.new()
+	var lcyl := CylinderMesh.new()
+	lcyl.top_radius = 0.048
+	lcyl.bottom_radius = 0.048
+	lcyl.height = 0.012
+	lcyl.radial_segments = 14
+	lens.mesh = lcyl
+	lens.material_override = _lens_mat
+	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lens.rotation = Vector3(PI * 0.5, 0, 0)
+	lens.position = Vector3(0, 0, -0.135)
+	flash_model.add_child(lens)
+	flash_model.visible = flash_on
+
+
+func _set_flash_visuals() -> void:
+	if flash_model != null:
+		flash_model.visible = flash_on
+	if _lens_mat != null:
+		_lens_mat.emission_energy_multiplier = 2.4 if flash_on else 0.0
 
 
 func set_control(value: bool) -> void:
@@ -150,8 +261,11 @@ func _toggle_flashlight() -> void:
 			GameState.msg("Батарейка села. Нужны новые.", "bad")
 			return
 	flash_on = not flash_on
-	flashlight.light_energy = 4.5 if flash_on else 0.0
+	flashlight.light_energy = 6.5 if flash_on else 0.0
+	flash_spill.light_energy = 0.55 if flash_on else 0.0
+	_set_flash_visuals()
 	SFX.play("click", -12.0)
+	GameState.msg("Фонарик %s. Заряд: %d%%." % ["включён" if flash_on else "выключен", int(battery)], "info")
 
 
 func _check_weapon() -> void:
@@ -220,6 +334,7 @@ func _physics_process(delta: float) -> void:
 
 	_is_moving = Vector2(velocity.x, velocity.z).length() > 0.6
 	_update_footsteps(delta, crouching)
+	_update_breathing(delta)
 
 	if global_position.y < -8.0:
 		global_position = Vector3(global_position.x, 2.0, global_position.z)
@@ -240,11 +355,18 @@ func _physics_process(delta: float) -> void:
 		GameState.tick(delta, ctx)
 
 	if flash_on:
-		battery = maxf(0.0, battery - delta * 0.28)
+		battery = maxf(0.0, battery - delta * 0.055)
 		if battery <= 0.0:
-			flash_on = false
-			flashlight.light_energy = 0.0
-			GameState.msg("Фонарик погас.", "warn")
+			if GameState.has_item("batteries"):
+				GameState.remove_item("batteries", 1)
+				battery = 100.0
+				GameState.msg("Фонарик погас — ты на ходу вставил новую батарейку.", "good")
+			else:
+				flash_on = false
+				flashlight.light_energy = 0.0
+				flash_spill.light_energy = 0.0
+				_set_flash_visuals()
+				GameState.msg("Фонарик погас. Нужны батарейки.", "warn")
 
 	_weapon_cooldown = maxf(0.0, _weapon_cooldown - delta)
 	_hurt_cooldown = maxf(0.0, _hurt_cooldown - delta)
@@ -261,11 +383,54 @@ func _update_footsteps(delta: float, crouching: bool) -> void:
 	if _is_moving and is_on_floor():
 		_step_timer -= delta * (1.9 if _is_sprinting else 1.0)
 		if _step_timer <= 0.0:
-			_step_timer = 0.55
-			var vol := -18.0 if crouching else -12.0
-			SFX.play("step", vol, randf_range(0.9, 1.1))
+			_step_timer = 0.42 if _is_sprinting else 0.55
+			var surface := _surface_under()
+			var variants := int(STEP_VARIANTS.get(surface, 2))
+			SFX.play("step_%s_%d" % [surface, randi_range(1, variants)],
+				-17.0 if crouching else -9.0, randf_range(0.92, 1.08))
+			if _is_sprinting:
+				_pant_timer = maxf(_pant_timer, 2.5)
 	else:
 		_step_timer = minf(_step_timer, 0.12)
+
+
+## Что под ногами: бетон, трава, дерево, вода или щебень.
+func _surface_under() -> String:
+	if global_position.y < -0.9:
+		return "stone"
+	if world != null:
+		return world.surface_at(global_position)
+	return "stone"
+
+
+## Дыхание: спокойное, загнанное, от боли или от холода.
+func _update_breathing(delta: float) -> void:
+	_pant_timer = maxf(0.0, _pant_timer - delta)
+	if not control_enabled:
+		return
+	_breath_timer -= delta
+	if _breath_timer > 0.0:
+		return
+	var health := float(GameState.stats["health"])
+	var energy := float(GameState.stats["energy"])
+	var warmth := float(GameState.stats["warmth"])
+	var kind := "calm"
+	var vol := -21.0
+	var wait := randf_range(3.8, 5.4)
+	if health < 40.0:
+		kind = "hurt"
+		vol = -12.0
+		wait = randf_range(2.3, 3.2)
+	elif _pant_timer > 0.0 or energy < 30.0:
+		kind = "tired"
+		vol = -14.0
+		wait = randf_range(1.9, 2.8)
+	elif warmth < 25.0:
+		kind = "cold"
+		vol = -16.0
+		wait = randf_range(2.6, 3.6)
+	SFX.play("breath_" + kind, vol, randf_range(0.96, 1.04))
+	_breath_timer = wait
 
 
 func _update_camera_effects(delta: float) -> void:
@@ -456,6 +621,9 @@ func take_damage(amount: float, _from: Vector3 = Vector3.ZERO, _dir: Vector3 = V
 	GameState.damage(mitigated, "грабитель")
 	GameState.damage_taken.emit(mitigated)
 	SFX.play("hurt", -4.0)
+	SFX.play("breath_hurt", -6.0, randf_range(0.95, 1.05))
+	_breath_timer = 1.6
+	_pant_timer = maxf(_pant_timer, 3.5)
 	shake(1.1)
 	GameState.add_stat("morale", -3.0)
 

@@ -163,7 +163,7 @@ func new_game(difficulty_id: String = "") -> void:
 	looted = []
 	# в кармане с самого начала — фонарик и запас батареек
 	add_item("flashlight", 1, true)
-	add_item("batteries", 2, true)
+	add_item("batteries", 3, true)
 	flags = {"intro_seen": false}
 	objective = ""
 	ending_id = ""
@@ -257,6 +257,11 @@ func load_game() -> bool:
 	equipped = String(data.get("equipped", ""))
 	sick = bool(data.get("sick", false))
 	saved_player_pos = _array_to_v3(data.get("player_pos", [0, 0, 0]))
+	# старое сохранение без фонарика: выдаём, иначе игрок остаётся без света
+	if not has_item("flashlight"):
+		add_item("flashlight", 1, true)
+	if item_count("batteries") < 1:
+		add_item("batteries", 2, true)
 	return true
 
 

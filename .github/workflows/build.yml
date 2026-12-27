@@ -9,8 +9,8 @@ on:
 
 env:
   GODOT_VERSION: 4.4.1
-  GAME_VERSION: "0.2.1"
-  RELEASE_TAG: v0.2.1
+  GAME_VERSION: "0.3.0"
+  RELEASE_TAG: v0.3.0
 
 permissions:
   contents: write
@@ -160,5 +160,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view $RELEASE_TAG >/dev/null 2>&1 || gh release create $RELEASE_TAG --title "Последний рассвет 0.2.1" --notes-file RELEASE_NOTES.md
+          gh release view $RELEASE_TAG >/dev/null 2>&1 || gh release create $RELEASE_TAG --title "Последний рассвет 0.3.0" --notes-file RELEASE_NOTES.md
           gh release upload $RELEASE_TAG build/Posledniy-Rassvet-${GAME_VERSION}-win64.zip build/Posledniy-Rassvet-${GAME_VERSION}-win64.exe --clobber

@@ -283,6 +283,118 @@ def gen_lamp_buzz():
     return apply_env(s, env)
 
 
+def _mix_into(base, extra, offset=0, gain=1.0):
+    out = list(base)
+    for i, v in enumerate(extra):
+        idx = offset + i
+        if 0 <= idx < len(out):
+            out[idx] += v * gain
+    return out
+
+
+def _puff(r, length, amp, cutoff, sharp=1.2):
+    n = max(1, int(length * SR))
+    nz = lowpass([r.uniform(-1.0, 1.0) for _ in range(n)], cutoff)
+    a = max(1, int(0.05 * SR))
+    out = []
+    for i in range(n):
+        x = i / float(n)
+        env = (i / a if i < a else 1.0) * (math.sin(math.pi * x) ** sharp)
+        out.append(nz[i] * amp * env)
+    return out
+
+
+def gen_step_stone(seed):
+    n = int(0.16 * SR)
+    r = random.Random(seed)
+    nz = highpass(lowpass([r.uniform(-1.0, 1.0) for _ in range(n)], 0.5), 0.1)
+    body = tone(n, 190, 85)
+    s = [0.55 * a + 0.45 * b for a, b in zip(nz, body)]
+    return apply_env(s, env_exp(n, 0.002, 9.0))
+
+
+def gen_step_grass(seed):
+    n = int(0.22 * SR)
+    r = random.Random(seed)
+    nz = lowpass([r.uniform(-1.0, 1.0) for _ in range(n)], 0.1)
+    s = [v * (0.45 + 0.55 * abs(math.sin(i * 0.07 + seed))) for i, v in enumerate(nz)]
+    return apply_env(s, env_exp(n, 0.012, 5.0))
+
+
+def gen_step_wood(seed):
+    n = int(0.24 * SR)
+    r = random.Random(seed)
+    thud = tone(n, 130, 72)
+    nz = lowpass([r.uniform(-1.0, 1.0) for _ in range(n)], 0.25)
+    s = [0.55 * a + 0.3 * b for a, b in zip(thud, nz)]
+    creak_n = int(0.1 * SR)
+    creak = apply_env(tone(creak_n, 780, 520, "saw"), env_exp(creak_n, 0.004, 6.0))
+    s = _mix_into(s, creak, 0, 0.22)
+    return apply_env(s, env_exp(n, 0.002, 7.0))
+
+
+def gen_step_water(seed):
+    n = int(0.3 * SR)
+    r = random.Random(seed)
+    nz = highpass(lowpass([r.uniform(-1.0, 1.0) for _ in range(n)], 0.35), 0.02)
+    s = [v * math.sin(math.pi * (i / float(n))) for i, v in enumerate(nz)]
+    burp = tone(n, 320, 140)
+    return [0.75 * a + 0.25 * b * math.exp(-6.0 * i / n) for i, (a, b) in enumerate(zip(s, burp))]
+
+
+def gen_step_rubble(seed):
+    n = int(0.2 * SR)
+    r = random.Random(seed)
+    nz = highpass([r.uniform(-1.0, 1.0) for _ in range(n)], 0.35)
+    s = [v * (1.0 if (i * 7) % 11 < 5 else 0.4) for i, v in enumerate(nz)]
+    return apply_env(s, env_exp(n, 0.001, 10.0))
+
+
+def gen_breath_calm():
+    r = random.Random(301)
+    inh = _puff(r, 0.34, 0.5, 0.09, 1.6)
+    exh = _puff(r, 0.46, 0.65, 0.07, 1.3)
+    return inh + [0.0] * int(0.10 * SR) + exh
+
+
+def gen_breath_tired():
+    r = random.Random(302)
+    inh = _puff(r, 0.24, 0.8, 0.12, 1.1)
+    exh = _puff(r, 0.32, 0.95, 0.09, 1.0)
+    s = inh + [0.0] * int(0.06 * SR) + exh
+    s = s + [0.0] * int(0.08 * SR)
+    return s + _puff(r, 0.22, 0.5, 0.11, 1.2)
+
+
+def gen_breath_hurt():
+    r = random.Random(303)
+    n = int(0.7 * SR)
+    groan = lowpass(tone(n, 165, 118, "saw"), 0.07)
+    env = [math.sin(math.pi * i / n) * (0.7 + 0.3 * math.sin(i * 0.02)) for i in range(n)]
+    inh = _puff(r, 0.3, 0.6, 0.1, 1.2)
+    exh = _puff(r, 0.4, 0.8, 0.08, 1.1)
+    base = inh + [0.0] * int(0.05 * SR) + exh
+    base = base + [0.0] * max(0, n - len(base))
+    out = [base[i] for i in range(n)]
+    for i in range(n):
+        out[i] += groan[i] * env[i] * 0.4
+    return out
+
+
+def gen_breath_cold():
+    r = random.Random(304)
+    n = int(0.85 * SR)
+    out = [0.0] * n
+    step = int(0.055 * SR)
+    for k in range(9):
+        click_n = int(0.03 * SR)
+        c = apply_env(tone(click_n, 1800, 1150, "square"), env_exp(click_n, 0.001, 16.0))
+        out = _mix_into(out, c, int(0.02 * SR) + k * step, 0.22)
+    exh = _puff(r, 0.4, 0.5, 0.07, 1.3)
+    out = _mix_into(out, exh, 0, 1.0)
+    return out
+
+
 def main():
     print("Генерация звуков в", OUT_DIR)
     write_wav("step.wav", gen_step(), 0.5)
@@ -300,6 +412,20 @@ def main():
     write_wav("fire.wav", gen_fire(), 0.55)
     write_wav("radio.wav", gen_radio(), 0.55)
     write_wav("trade.wav", gen_trade(), 0.45)
+    write_wav("step_stone_1.wav", gen_step_stone(11), 0.5)
+    write_wav("step_stone_2.wav", gen_step_stone(12), 0.5)
+    write_wav("step_stone_3.wav", gen_step_stone(13), 0.5)
+    write_wav("step_grass_1.wav", gen_step_grass(21), 0.45)
+    write_wav("step_grass_2.wav", gen_step_grass(22), 0.45)
+    write_wav("step_wood_1.wav", gen_step_wood(31), 0.55)
+    write_wav("step_wood_2.wav", gen_step_wood(32), 0.55)
+    write_wav("step_water_1.wav", gen_step_water(41), 0.5)
+    write_wav("step_rubble_1.wav", gen_step_rubble(51), 0.5)
+    write_wav("step_rubble_2.wav", gen_step_rubble(52), 0.5)
+    write_wav("breath_calm.wav", gen_breath_calm(), 0.4)
+    write_wav("breath_tired.wav", gen_breath_tired(), 0.55)
+    write_wav("breath_hurt.wav", gen_breath_hurt(), 0.5)
+    write_wav("breath_cold.wav", gen_breath_cold(), 0.45)
     write_wav("lamp_click.wav", gen_lamp_click(), 0.45)
     write_wav("lamp_buzz.wav", gen_lamp_buzz(), 0.4)
     write_wav("dog_found.wav", gen_dogfound(), 0.5)

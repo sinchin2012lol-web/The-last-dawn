@@ -43,7 +43,7 @@ func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	print("«Последний рассвет» 0.2.1 — главное меню готово")
+	print("«Последний рассвет» 0.3.0 — главное меню готово")
 	if _smoke_requested():
 		smoke_mode = true
 		call_deferred("_run_smoke_test")
@@ -74,23 +74,23 @@ func _setup_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.82
+	env.ambient_light_sky_contribution = 0.6
 	env.ambient_light_energy = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.02
-	env.tonemap_white = 6.0
+	env.tonemap_exposure = 1.1
+	env.tonemap_white = 4.6
 
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_strength = 1.05
-	env.glow_bloom = 0.06
-	env.glow_hdr_threshold = 0.95
+	env.glow_intensity = 0.75
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.12
+	env.glow_hdr_threshold = 0.9
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 
 	env.ssao_enabled = true
-	env.ssao_radius = 1.25
-	env.ssao_intensity = 2.1
+	env.ssao_radius = 1.4
+	env.ssao_intensity = 2.6
 	env.ssao_power = 1.7
 	env.ssao_detail = 0.85
 	env.ssao_horizon = 0.06
@@ -99,8 +99,8 @@ func _setup_environment() -> void:
 	env.ssao_ao_channel_affect = 0.35
 
 	env.ssil_enabled = true
-	env.ssil_radius = 5.0
-	env.ssil_intensity = 0.9
+	env.ssil_radius = 6.0
+	env.ssil_intensity = 1.1
 	env.ssil_sharpness = 0.96
 	env.ssil_normal_rejection = 1.0
 
@@ -112,10 +112,10 @@ func _setup_environment() -> void:
 
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.0042
+	env.fog_density = 0.0034
 	env.fog_light_color = Color(0.52, 0.53, 0.56)
-	env.fog_light_energy = 0.9
-	env.fog_sun_scatter = 0.22
+	env.fog_light_energy = 0.7
+	env.fog_sun_scatter = 0.35
 	env.fog_aerial_perspective = 0.35
 	env.fog_sky_affect = 0.55
 	env.fog_height = 1.0
@@ -125,15 +125,15 @@ func _setup_environment() -> void:
 	env.volumetric_fog_density = 0.014
 	env.volumetric_fog_albedo = Color(0.82, 0.84, 0.88)
 	env.volumetric_fog_emission = Color(0.02, 0.025, 0.03)
-	env.volumetric_fog_gi_inject = 0.5
-	env.volumetric_fog_anisotropy = 0.25
+	env.volumetric_fog_gi_inject = 0.4
+	env.volumetric_fog_anisotropy = 0.45
 	env.volumetric_fog_length = 110.0
 	env.volumetric_fog_ambient_inject = 0.35
 
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.02
-	env.adjustment_contrast = 1.07
-	env.adjustment_saturation = 0.94
+	env.adjustment_contrast = 1.13
+	env.adjustment_saturation = 1.0
 
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -148,17 +148,23 @@ func _setup_environment() -> void:
 	sun.directional_shadow_split_3 = 0.44
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_fade_start = 0.85
-	sun.shadow_bias = 0.028
-	sun.shadow_normal_bias = 1.4
-	sun.shadow_blur = 1.2
+	sun.shadow_bias = 0.024
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.1
 	sun.light_energy = 1.0
-	sun.light_angular_distance = 0.6
+	sun.light_angular_distance = 0.7
+	sun.light_specular = 0.6
+	sun.light_volumetric_fog_energy = 1.5
 	add_child(sun)
 
 	moon = DirectionalLight3D.new()
-	moon.shadow_enabled = false
+	moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 140.0
+	moon.shadow_bias = 0.05
+	moon.shadow_blur = 1.6
 	moon.light_energy = 0.0
 	moon.light_color = Color(0.55, 0.65, 0.9)
+	moon.light_volumetric_fog_energy = 0.8
 	add_child(moon)
 
 	apply_graphics_quality()
@@ -272,7 +278,7 @@ func _start_new_game(difficulty: String) -> void:
 	_build_world()
 	_enter_game()
 	GameState.msg("Ты дома. Пока ещё дома.", "story")
-	GameState.msg("В кармане — фонарик. F включит его, батареек хватит ненадолго.", "info")
+	GameState.msg("Фонарик уже горит в руке. F — выключить, батарейки в рюкзаке.", "info")
 
 
 func _continue_game() -> void:
@@ -662,13 +668,33 @@ func _run_smoke_test() -> void:
 	print("SMOKE: мир построен, контейнеров=%d, огней=%d, ориентиров=%d" % [
 		world.containers.size(), world.fires.size(), world.landmarks.size()])
 
-	# 0. механики 0.2.1: фонарик, подвал, лампы, скулёж
-	player.call("_toggle_flashlight")
+	# 0. механики: фонарик, подвал, лампы, скулёж
+	if not player.flash_on:
+		player.call("_toggle_flashlight")
 	print("SMOKE: фонарик=%s, заряд=%.0f%%, ламп в мире=%d" % [
 		str(player.flash_on), player.battery, get_tree().get_nodes_in_group("lamps").size()])
 	player.teleport(Vector3(150.0, -1.5, 136.0))
 	await get_tree().create_timer(0.9).timeout
 	print("SMOKE: подвал, высота игрока=%.2f" % player.global_position.y)
+	# 0.3: город, деревья, текстуры, звуки поверхностей
+	var texture_names := ["asphalt", "sidewalk", "concrete", "plaster", "brick", "panel", "wood", "roof", "grass", "ground", "tile", "wallpaper", "metal"]
+	var textures_found := 0
+	for tex_name in texture_names:
+		if ResourceLoader.exists("res://assets/textures/%s.png" % tex_name):
+			textures_found += 1
+	print("SMOKE: город: деревьев=%d, уличных фонарей=%d, текстур=%d/%d" % [
+		get_tree().get_nodes_in_group("trees").size(),
+		get_tree().get_nodes_in_group("street_lamps").size(),
+		textures_found, texture_names.size()])
+	var road_x := float(WorldBuilder.STREETS_X[3]["x"])
+	print("SMOKE: поверхности: квартира=%s, улица=%s, двор=%s" % [
+		world.surface_at(Vector3(150.0, 0.0, 140.0)),
+		world.surface_at(Vector3(road_x, 0.0, 0.0)),
+		world.surface_at(Vector3(700.0, 0.0, 700.0))])
+	print("SMOKE: звуки: шаги=%s дыхание=%s, фонарь в руке=%s" % [
+		str(SFX.SOUNDS.has("step_wood_1") and SFX.SOUNDS.has("step_water_1")),
+		str(SFX.SOUNDS.has("breath_calm") and SFX.SOUNDS.has("breath_cold")),
+		str(player.flash_model != null and player.flash_model.visible)])
 	dog.call("_play_whine")
 	player.teleport(world.spawn_point)
 	await get_tree().create_timer(0.3).timeout
