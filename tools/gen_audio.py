@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Генератор простых звуковых эффектов для «Последнего рассвета».
+
+Все звуки синтезируются процедурно (без внешних сэмплов),
+поэтому проект не тянет за собой лицензионные ассеты.
+
+Запуск:  python3 tools/gen_audio.py
+Результат: assets/audio/*.wav  (22050 Hz, mono, 16 bit)
+"""
+
+import math
+import os
+import random
+import struct
+import wave
+
+SR = 22050
+OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "audio")
+
+
+def write_wav(name, samples, gain=1.0):
+    os.makedirs(OUT_DIR, exist_ok=True)
+    path = os.path.join(OUT_DIR, name)
+    frames = bytearray()
+    for s in samples:
+        v = max(-1.0, min(1.0, s * gain))
+        frames += struct.pack("<h", int(v * 32000))
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(bytes(frames))
+    print("  %-18s %6.1f KB" % (name, os.path.getsize(path) / 1024.0))
+
+
+def noise(seed=1):
+    r = random.Random(seed)
+    while True:
+        yield r.uniform(-1.0, 1.0)
+
+
+def lowpass(samples, alpha):
+    out = []
+    prev = 0.0
+    for s in samples:
+        prev = prev + alpha * (s - prev)
+        out.append(prev)
+    return out
+
+
+def highpass(samples, alpha):
+    return [s - lp for s, lp in zip(samples, lowpass(samples, alpha))]
+
+
+def env_exp(n, attack=0.01, decay=3.0):
+    e = []
+    a = max(1, int(attack * SR))
+    for i in range(n):
+        x = i / float(n)
+        e.append((i / a if i < a else 1.0) * math.exp(-decay * x))
+    return e
+
+
+def tone(n, f0, f1=None, kind="sine"):
+    f1 = f0 if f1 is None else f1
+    out = []
+    phase = 0.0
+    for i in range(n):
+        f = f0 + (f1 - f0) * (i / float(n))
+        phase += 2.0 * math.pi * f / SR
+        if kind == "sine":
+            out.append(math.sin(phase))
+        elif kind == "saw":
+            out.append(2.0 * ((phase / (2 * math.pi)) % 1.0) - 1.0)
+        else:
+            out.append(1.0 if math.sin(phase) >= 0 else -1.0)
+    return out
+
+
+def mix(*parts):
+    n = max(len(p) for p in parts)
+    out = [0.0] * n
+    for p in parts:
+        for i, v in enumerate(p):
+            out[i] += v
+    return out
+
+
+def apply_env(samples, envelope):
+    return [s * e for s, e in zip(samples, envelope)]
+
+
+# ---------------------------------------------------------------- звуки
+
+def gen_step():
+    n = int(0.13 * SR)
+    nz = lowpass(highpass([next(noise(11)) for _ in range(n)], 0.05), 0.35)
+    return apply_env(nz, env_exp(n, 0.004, 5.0))
+
+
+def gen_pickup():
+    n = int(0.22 * SR)
+    a = tone(n, 880, 1320)
+    b = tone(n, 1320, 1760)
+    s = [0.5 * x + 0.3 * y for x, y in zip(a, b)]
+    return apply_env(s, env_exp(n, 0.002, 4.0))
+
+
+def gen_click():
+    n = int(0.07 * SR)
+    s = tone(n, 1500, 900)
+    return apply_env(s, env_exp(n, 0.001, 8.0))
+
+
+def gen_eat():
+    n = int(0.45 * SR)
+    r = random.Random(3)
+    s = []
+    for i in range(n):
+        env = math.exp(-4.0 * i / n) * (0.5 + 0.5 * math.sin(i * 0.004))
+        s.append(r.uniform(-1, 1) * env)
+    return lowpass(s, 0.25)
+
+
+def gen_drink():
+    n = int(0.6 * SR)
+    s = []
+    for i in range(n):
+        t = i / SR
+        env = math.exp(-3.0 * i / n)
+        s.append(math.sin(2 * math.pi * (320 + 120 * math.sin(t * 22)) * t) * env * 0.6)
+    return lowpass(s, 0.5)
+
+
+def gen_hurt():
+    n = int(0.4 * SR)
+    s = tone(n, 220, 90, "saw")
+    s = lowpass(s, 0.2)
+    return apply_env(s, env_exp(n, 0.004, 3.0))
+
+
+def gen_shot():
+    n = int(0.55 * SR)
+    nz = [next(noise(7)) for _ in range(n)]
+    burst = apply_env(nz, env_exp(n, 0.001, 9.0))
+    thump = apply_env(tone(n, 130, 45), env_exp(n, 0.001, 6.0))
+    return mix(burst, [0.8 * t for t in thump])
+
+
+def gen_explosion():
+    n = int(2.6 * SR)
+    nz = lowpass([next(noise(21)) for _ in range(n)], 0.06)
+    body = apply_env(nz, env_exp(n, 0.01, 2.4))
+    rumble = apply_env(tone(n, 60, 28), env_exp(n, 0.02, 1.6))
+    return mix(body, [1.2 * r for r in rumble])
+
+
+def gen_bark():
+    n = int(0.34 * SR)
+    r = random.Random(31)
+    nz = [r.uniform(-1, 1) for _ in range(n)]
+    bark = apply_env(lowpass(nz, 0.12), env_exp(n, 0.005, 6.0))
+    growl = apply_env(tone(n, 260, 150, "saw"), env_exp(n, 0.005, 5.0))
+    return mix([0.7 * b for b in bark], [0.5 * g for g in growl])
+
+
+def gen_whine():
+    n = int(1.5 * SR)
+    s = []
+    for i in range(n):
+        t = i / SR
+        env = math.sin(math.pi * (i / float(n))) ** 0.7
+        vib = 1.0 + 0.02 * math.sin(2 * math.pi * 6.0 * t)
+        f = (620 + 180 * math.sin(2 * math.pi * 0.7 * t)) * vib
+        s.append(0.45 * math.sin(2 * math.pi * f * t) * env)
+    return lowpass(s, 0.6)
+
+
+def gen_heartbeat():
+    n = int(1.0 * SR)
+    one = apply_env(tone(int(0.16 * SR), 70, 40), env_exp(int(0.16 * SR), 0.005, 4.0))
+    two = apply_env(tone(int(0.14 * SR), 60, 35), env_exp(int(0.14 * SR), 0.005, 4.0))
+    s = [0.0] * n
+    for i, v in enumerate(one):
+        s[i] += v
+    off = int(0.26 * SR)
+    for i, v in enumerate(two):
+        if off + i < n:
+            s[off + i] += 0.7 * v
+    return s
+
+
+def gen_wind():
+    n = int(6.0 * SR)
+    nz = lowpass([next(noise(43)) for _ in range(n)], 0.02)
+    s = []
+    for i in range(n):
+        t = i / SR
+        g = 0.55 + 0.45 * math.sin(2 * math.pi * 0.16 * t) * math.sin(2 * math.pi * 0.05 * t + 1.0)
+        s.append(nz[i] * g)
+    return s
+
+
+def gen_fire():
+    n = int(3.0 * SR)
+    r = random.Random(57)
+    base = lowpass([r.uniform(-1, 1) for _ in range(n)], 0.02)
+    s = [0.35 * b for b in base]
+    for _ in range(26):
+        pos = r.randrange(0, n - 400)
+        ln = r.randrange(120, 380)
+        amp = r.uniform(0.2, 0.6)
+        for i in range(ln):
+            s[pos + i] += amp * r.uniform(-1, 1) * math.exp(-i / (ln * 0.25))
+    return s
+
+
+def gen_radio():
+    n = int(2.4 * SR)
+    r = random.Random(71)
+    static = [r.uniform(-1, 1) * 0.35 for _ in range(n)]
+    static = highpass(lowpass(static, 0.4), 0.02)
+    beeps = [0.0] * n
+    for start in (0.15, 0.45, 1.5, 1.8):
+        ln = int(0.12 * SR)
+        pos = int(start * SR)
+        b = apply_env(tone(ln, 1046), env_exp(ln, 0.005, 3.0))
+        for i, v in enumerate(b):
+            if pos + i < n:
+                beeps[pos + i] += 0.5 * v
+    return mix(static, beeps)
+
+
+def gen_trade():
+    n = int(0.5 * SR)
+    notes = [523, 659, 784]
+    s = [0.0] * n
+    per = int(n / 3)
+    for k, f in enumerate(notes):
+        ln = per
+        t = apply_env(tone(ln, f), env_exp(ln, 0.004, 4.0))
+        for i, v in enumerate(t):
+            idx = k * per + i
+            if idx < n:
+                s[idx] += 0.5 * v
+    return s
+
+
+def gen_dogfound():
+    n = int(0.9 * SR)
+    a = apply_env(tone(int(0.18 * SR), 700, 900), env_exp(int(0.18 * SR), 0.004, 4.0))
+    b = apply_env(tone(int(0.25 * SR), 900, 1200), env_exp(int(0.25 * SR), 0.004, 3.5))
+    s = [0.0] * n
+    for i, v in enumerate(a):
+        s[i] += v
+    for i, v in enumerate(b):
+        if 9000 + i < n:
+            s[9000 + i] += v
+    return s
+
+
+def main():
+    print("Генерация звуков в", OUT_DIR)
+    write_wav("step.wav", gen_step(), 0.5)
+    write_wav("pickup.wav", gen_pickup(), 0.5)
+    write_wav("click.wav", gen_click(), 0.35)
+    write_wav("eat.wav", gen_eat(), 0.5)
+    write_wav("drink.wav", gen_drink(), 0.5)
+    write_wav("hurt.wav", gen_hurt(), 0.6)
+    write_wav("shot.wav", gen_shot(), 0.75)
+    write_wav("explosion.wav", gen_explosion(), 0.85)
+    write_wav("bark.wav", gen_bark(), 0.7)
+    write_wav("whine.wav", gen_whine(), 0.6)
+    write_wav("heartbeat.wav", gen_heartbeat(), 0.7)
+    write_wav("wind.wav", gen_wind(), 0.45)
+    write_wav("fire.wav", gen_fire(), 0.55)
+    write_wav("radio.wav", gen_radio(), 0.55)
+    write_wav("trade.wav", gen_trade(), 0.45)
+    write_wav("dog_found.wav", gen_dogfound(), 0.5)
+    print("Готово.")
+
+
+if __name__ == "__main__":
+    main()

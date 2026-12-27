@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#10131c"/>
+      <stop offset="0.55" stop-color="#2a2434"/>
+      <stop offset="1" stop-color="#c4703c"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd79a"/>
+      <stop offset="1" stop-color="#f0853c"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#sky)"/>
+  <circle cx="64" cy="86" r="26" fill="url(#sun)" opacity="0.95"/>
+  <g fill="#0b0d12">
+    <rect x="4" y="72" width="22" height="52"/>
+    <rect x="28" y="58" width="16" height="66"/>
+    <rect x="86" y="64" width="18" height="60"/>
+    <rect x="106" y="78" width="18" height="46"/>
+    <path d="M48 128 V88 l12 -10 v50 z"/>
+  </g>
+  <g fill="#1a1d26">
+    <rect x="8" y="80" width="5" height="6"/>
+    <rect x="17" y="80" width="5" height="6"/>
+    <rect x="8" y="92" width="5" height="6"/>
+    <rect x="17" y="92" width="5" height="6"/>
+    <rect x="31" y="68" width="4" height="6"/>
+    <rect x="36" y="68" width="4" height="6"/>
+    <rect x="90" y="74" width="5" height="6"/>
+    <rect x="96" y="74" width="5" height="6"/>
+  </g>
+  <path d="M0 104 L26 92 L48 100 L70 88 L100 98 L128 90 V128 H0 Z" fill="#141720" opacity="0.85"/>
+</svg>

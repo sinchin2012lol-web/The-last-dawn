@@ -1,0 +1,672 @@
+extends Node3D
+## Точка входа: собирает мир, игрока, системы и интерфейс.
+
+enum Screen { MENU, GAME, ENDING }
+
+const AUTOSAVE_INTERVAL := 75.0
+
+var world: WorldBuilder
+var player: Player
+var dog: Dog
+var trader: Trader
+var game_root: Node3D
+
+var ui_layer: CanvasLayer
+var hud: HUD
+var menu: MainMenu
+var dialog: DialogUI
+var inventory_ui: InventoryUI
+var shelter_ui: ShelterUI
+var map_ui: MapUI
+
+var day_night: DayNight
+var weather: WeatherSystem
+var events: EventSystem
+var story: StorySystem
+
+var env: Environment
+var sky_material: ProceduralSkyMaterial
+var sun: DirectionalLight3D
+var moon: DirectionalLight3D
+
+var screen: Screen = Screen.MENU
+var modal := ""   # "", "dialog", "inventory", "map", "shelter", "pause", "ending"
+
+var _autosave_timer := AUTOSAVE_INTERVAL
+var smoke_mode := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_environment()
+	_setup_systems()
+	_setup_ui()
+	_connect_signals()
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	print("«Последний рассвет» 0.1 — главное меню готово")
+	if _smoke_requested():
+		smoke_mode = true
+		call_deferred("_run_smoke_test")
+
+
+# =====================================================================
+#  Окружение
+# =====================================================================
+
+func _setup_environment() -> void:
+	sky_material = ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.2, 0.27, 0.4)
+	sky_material.sky_horizon_color = Color(0.55, 0.55, 0.55)
+	sky_material.ground_bottom_color = Color(0.05, 0.05, 0.05)
+	sky_material.sun_angle_max = 20.0
+	sky_material.sun_curve = 0.12
+
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.75
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 1.1
+	env.ssao_enabled = true
+	env.ssao_radius = 1.4
+	env.ssao_intensity = 1.6
+	env.fog_enabled = true
+	env.fog_density = 0.004
+	env.fog_light_color = Color(0.45, 0.48, 0.52)
+	env.fog_sky_affect = 0.6
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 0.88
+
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	add_child(world_env)
+
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 140.0
+	sun.shadow_bias = 0.04
+	sun.light_energy = 1.0
+	add_child(sun)
+
+	moon = DirectionalLight3D.new()
+	moon.shadow_enabled = false
+	moon.light_energy = 0.0
+	moon.light_color = Color(0.55, 0.65, 0.9)
+	add_child(moon)
+
+
+func _setup_systems() -> void:
+	day_night = DayNight.new()
+	day_night.name = "DayNight"
+	add_child(day_night)
+	day_night.setup(sun, moon, env, sky_material)
+
+	weather = WeatherSystem.new()
+	weather.name = "Weather"
+	add_child(weather)
+
+	events = EventSystem.new()
+	events.name = "Events"
+	add_child(events)
+
+	story = StorySystem.new()
+	story.name = "Story"
+	add_child(story)
+
+
+func _setup_ui() -> void:
+	ui_layer = CanvasLayer.new()
+	ui_layer.name = "UI"
+	ui_layer.layer = 10
+	ui_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(ui_layer)
+
+	menu = MainMenu.new()
+	menu.name = "Menu"
+	ui_layer.add_child(menu)
+
+	hud = HUD.new()
+	hud.name = "HUD"
+	hud.visible = false
+	ui_layer.add_child(hud)
+
+	inventory_ui = InventoryUI.new()
+	inventory_ui.name = "Inventory"
+	ui_layer.add_child(inventory_ui)
+
+	shelter_ui = ShelterUI.new()
+	shelter_ui.name = "Shelter"
+	ui_layer.add_child(shelter_ui)
+
+	map_ui = MapUI.new()
+	map_ui.name = "Map"
+	ui_layer.add_child(map_ui)
+
+	dialog = DialogUI.new()
+	dialog.name = "Dialog"
+	ui_layer.add_child(dialog)
+
+
+func _connect_signals() -> void:
+	GameState.dialog_requested.connect(_on_dialog_requested)
+	GameState.ending_requested.connect(_on_ending_requested)
+	GameState.shelter_panel_requested.connect(_open_shelter_panel)
+	GameState.day_changed.connect(_on_day_changed)
+
+	menu.new_game_requested.connect(_start_new_game)
+	menu.continue_requested.connect(_continue_game)
+	menu.quit_requested.connect(_quit_game)
+
+	inventory_ui.closed.connect(func() -> void: _close_modal())
+	map_ui.closed.connect(func() -> void: _close_modal())
+	shelter_ui.closed.connect(func() -> void: _close_modal())
+	shelter_ui.sleep_requested.connect(_sleep_until_morning)
+	dialog.closed.connect(_on_dialog_closed)
+
+
+# =====================================================================
+#  Старт игры
+# =====================================================================
+
+func _start_new_game(difficulty: String) -> void:
+	GameState.new_game(difficulty)
+	GameState.save_settings()
+	_build_world()
+	_enter_game()
+	GameState.msg("Ты дома. Пока ещё дома.", "story")
+
+
+func _continue_game() -> void:
+	if not GameState.load_game():
+		GameState.msg("Сохранение не найдено.", "bad")
+		return
+	_build_world()
+	player.teleport(GameState.saved_player_pos)
+	_enter_game()
+	story.restore_stage()
+	GameState.msg("Ты возвращаешься туда, где остановился.", "story")
+
+
+func _build_world() -> void:
+	_teardown_world()
+
+	game_root = Node3D.new()
+	game_root.name = "GameRoot"
+	add_child(game_root)
+
+	world = WorldBuilder.new()
+	world.name = "World"
+	game_root.add_child(world)
+	world.build(GameState.seed_value)
+
+	player = Player.new()
+	player.name = "Player"
+	game_root.add_child(player)
+	player.main = self
+	player.world = world
+	player.global_position = world.spawn_point
+
+	dog = Dog.new()
+	dog.name = "Dog"
+	game_root.add_child(dog)
+	dog.global_position = world.dog_point
+	dog.setup(world, player, self)
+	if bool(GameState.dog["met"]):
+		dog.global_position = world.spawn_point + Vector3(2.0, 0.2, 1.0)
+
+	trader = Trader.new()
+	trader.name = "Trader"
+	game_root.add_child(trader)
+	trader.global_position = world.trader_point
+	trader.rotation.y = PI
+
+	weather.setup(player)
+	events.setup(self, player, world)
+	story.setup(self, player, world)
+
+	hud.setup(player, world)
+	map_ui.setup(player, world)
+	hud.visible = true
+	_autosave_timer = AUTOSAVE_INTERVAL
+
+	if GameState.shelter["found"]:
+		for site in world.shelter_sites:
+			if is_instance_valid(site):
+				site.refresh()
+
+
+func _teardown_world() -> void:
+	if game_root != null and is_instance_valid(game_root):
+		remove_child(game_root)
+		game_root.queue_free()
+	game_root = null
+	world = null
+	player = null
+	dog = null
+	trader = null
+
+
+func _enter_game() -> void:
+	screen = Screen.GAME
+	modal = ""
+	get_tree().paused = false
+	menu.visible = false
+	hud.visible = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	if player != null:
+		player.set_control(true)
+	day_night.update()
+	if not smoke_mode and not bool(GameState.flag("intro_seen")):
+		story.start()
+
+
+# =====================================================================
+#  Модальные окна
+# =====================================================================
+
+func _set_modal(active: bool) -> void:
+	get_tree().paused = active
+	if player != null and is_instance_valid(player):
+		player.set_control(not active)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE if active else Input.MOUSE_MODE_CAPTURED)
+
+
+func _close_modal() -> void:
+	modal = ""
+	if screen == Screen.GAME:
+		_set_modal(false)
+
+
+func _open_inventory() -> void:
+	if modal != "" or screen != Screen.GAME:
+		return
+	modal = "inventory"
+	_set_modal(true)
+	inventory_ui.open()
+
+
+func _open_map() -> void:
+	if modal != "" or screen != Screen.GAME:
+		return
+	modal = "map"
+	_set_modal(true)
+	map_ui.open()
+
+
+func _open_shelter_panel() -> void:
+	if screen != Screen.GAME or player == null:
+		return
+	var site: ShelterSite = null
+	if world != null:
+		site = world.shelter_near(player.global_position, 7.0)
+	if bool(GameState.shelter["found"]) and site == null:
+		var pos: Vector3 = GameState.shelter["position"]
+		if player.global_position.distance_to(pos) < 7.0 and world != null:
+			for candidate in world.shelter_sites:
+				if is_instance_valid(candidate) and candidate.is_active_shelter():
+					site = candidate
+					break
+	if site == null:
+		GameState.msg("Нужно быть внутри разрушенного дома, чтобы устроить убежище.", "warn")
+		return
+	modal = "shelter"
+	_set_modal(true)
+	shelter_ui.open(site)
+
+
+func _on_dialog_requested(title: String, text: String, options: Array) -> void:
+	if screen == Screen.ENDING:
+		return
+	modal = "dialog"
+	_set_modal(true)
+	dialog.show_dialog(title, text, options)
+
+
+func _on_dialog_closed() -> void:
+	story.on_dialog_closed()
+	if modal == "dialog":
+		modal = ""
+		if screen == Screen.GAME:
+			_set_modal(false)
+
+
+func _open_pause_menu() -> void:
+	if screen != Screen.GAME or modal != "":
+		return
+	modal = "pause"
+	_set_modal(true)
+	var options: Array = []
+	options.append({"text": "Продолжить", "action": func() -> void: _resume_from_pause()})
+	options.append({"text": "Сохранить игру", "action": func() -> void: _save_now(true)})
+	options.append({"text": "Управление", "action": func() -> void: _show_controls()})
+	options.append({"text": "Главное меню", "action": func() -> void: _to_main_menu()})
+	options.append({"text": "Выход из игры", "action": func() -> void: _quit_game()})
+	var text := "День %d, %s. %s\n\nВес: %.1f / %.1f кг · Убежище: %s%s" % [
+		GameState.day, GameState.time_string(), GameState.weather_name(),
+		GameState.total_weight(), GameState.weight_capacity(), GameState.shelter_level_name(),
+		("\n\nСобака: " + GameState.dog_name()) if bool(GameState.dog["met"]) else "",
+	]
+	dialog.show_dialog("Пауза", text, options)
+
+
+func _resume_from_pause() -> void:
+	modal = ""
+	_set_modal(false)
+
+
+func _back_to_pause() -> void:
+	modal = ""
+	_open_pause_menu()
+
+
+func _show_controls() -> void:
+	modal = "pause"
+	var options: Array = []
+	options.append({"text": "Назад", "action": func() -> void: _back_to_pause()})
+	dialog.show_dialog(
+		"Управление",
+		"WASD — идти\nShift — бежать\nCtrl — красться (тише и незаметнее)\nSpace — прыжок\n"
+		+ "E — взаимодействие (обыскать, поговорить, погладить)\nЛКМ — удар или выстрел\n"
+		+ "F — фонарик\nQ — быстрый предмет\nX — позвать собаку\n"
+		+ "Tab — рюкзак и создание\nM — карта\nB — убежище рядом\nEsc — пауза\n\n"
+		+ "Совет: грабителей можно не убивать. Красться, прятаться и уходить — тоже способ выжить.",
+		options
+	)
+
+
+func _sleep_until_morning() -> void:
+	if screen != Screen.GAME:
+		return
+	var hours_until := 7.0 - GameState.time_of_day
+	if hours_until <= 0.0:
+		hours_until += 24.0
+	GameState.advance_time(hours_until)
+	GameState.add_stat("energy", 55.0)
+	GameState.add_stat("health", 10.0)
+	GameState.add_stat("morale", 6.0)
+	GameState.add_stat("warmth", 18.0)
+	GameState.add_stat("food", -8.0)
+	GameState.add_stat("water", -10.0)
+	GameState.msg("Ты спишь урывками, прислушиваясь. Но всё-таки спишь.", "story")
+	if bool(GameState.dog["alive"]) and bool(GameState.dog["with_player"]):
+		GameState.msg("%s свернулась рядом и греет тебе бок." % GameState.dog_name().capitalize(), "good")
+	_set_modal(false)
+	modal = ""
+	GameState.save_game(player.global_position)
+
+
+func _save_now(announce: bool) -> void:
+	if player == null:
+		return
+	GameState.save_game(player.global_position)
+	if announce:
+		GameState.msg("Игра сохранена.", "good")
+	menu.refresh()
+
+
+# =====================================================================
+#  Концовки и переходы
+# =====================================================================
+
+func _on_ending_requested(id: String, title: String, text: String) -> void:
+	screen = Screen.ENDING
+	modal = "ending"
+	_set_modal(true)
+	if player != null:
+		player.set_control(false)
+	var options: Array = []
+	if id != "death":
+		options.append({"text": "Остаться в городе (свободная игра)", "action": func() -> void: _start_free_play()})
+	elif GameState.has_save():
+		options.append({"text": "Загрузить последнее сохранение", "action": func() -> void: _reload_saved_game()})
+	options.append({"text": "В главное меню", "action": func() -> void: _to_main_menu()})
+	dialog.show_dialog(title, text, options)
+
+
+func _start_free_play() -> void:
+	GameState.free_play = true
+	GameState.ending_id = ""
+	GameState.set_objective("Свободная игра: выжить в городе столько, сколько получится")
+	story.continue_free_play()
+	screen = Screen.GAME
+	modal = ""
+	_set_modal(false)
+	if player != null:
+		player.set_control(true)
+	GameState.msg("Город не закончился. Он просто стал твоим.", "story")
+
+
+func _reload_saved_game() -> void:
+	modal = ""
+	screen = Screen.MENU
+	get_tree().paused = false
+	_continue_game()
+
+
+func _to_main_menu() -> void:
+	modal = ""
+	screen = Screen.MENU
+	get_tree().paused = false
+	dialog.close()
+	inventory_ui.visible = false
+	map_ui.visible = false
+	shelter_ui.visible = false
+	hud.visible = false
+	_teardown_world()
+	menu.visible = true
+	menu.refresh()
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+
+func _quit_game() -> void:
+	if player != null and screen == Screen.GAME:
+		GameState.save_game(player.global_position)
+	get_tree().quit()
+
+
+func _on_day_changed(day: int) -> void:
+	GameState.msg("День %d. %s" % [day, GameState.weather_name()], "info")
+	if player != null:
+		GameState.save_game(player.global_position)
+
+
+# =====================================================================
+#  Рейдеры (зов из системы событий)
+# =====================================================================
+
+func spawn_raider(pos: Vector3) -> void:
+	if game_root == null:
+		return
+	var raider := Raider.new()
+	game_root.add_child(raider)
+	var aggression := float(GameState.difficulty_cfg().get("raiders", 1.0))
+	raider.setup(player, world, Vector3(pos.x, 1.1, pos.z), aggression)
+
+
+func focus_gameplay() -> void:
+	modal = ""
+	_set_modal(false)
+
+
+# =====================================================================
+#  Ввод и кадр
+# =====================================================================
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	if event.is_action_pressed("pause"):
+		_handle_escape()
+		get_viewport().set_input_as_handled()
+		return
+	if screen != Screen.GAME or get_tree().paused:
+		return
+	if event.is_action_pressed("inventory"):
+		_open_inventory()
+	elif event.is_action_pressed("map"):
+		_open_map()
+	elif event.is_action_pressed("build"):
+		_open_shelter_panel()
+
+
+func _handle_escape() -> void:
+	match modal:
+		"dialog":
+			dialog.close()
+		"inventory":
+			inventory_ui.close()
+		"map":
+			map_ui.close()
+		"shelter":
+			shelter_ui.close()
+		"pause":
+			_resume_from_pause()
+		"ending":
+			pass
+		_:
+			if screen == Screen.GAME:
+				_open_pause_menu()
+
+
+func _smoke_requested() -> bool:
+	if OS.get_environment("LAST_DAWN_SMOKE") == "1":
+		return true
+	var args := OS.get_cmdline_args()
+	if args.has("--smoke") or args.has("smoke"):
+		return true
+	return OS.get_cmdline_user_args().has("--smoke")
+
+
+## Автоматическая проверка сборки: строит мир, проходит сюжетный диалог,
+## обыскивает тайник, стреляет, кормит собаку, обустраивает убежище,
+## сохраняет и загружает игру. Запускается флагом --smoke (LAST_DAWN_SMOKE=1).
+func _run_smoke_test() -> void:
+	print("SMOKE: старт")
+	var watchdog := get_tree().create_timer(150.0)
+	watchdog.timeout.connect(func() -> void:
+		printerr("SMOKE: таймаут автотеста")
+		get_tree().quit(2))
+
+	_start_new_game("normal")
+	print("SMOKE: новая игра создана")
+	await get_tree().create_timer(1.0).timeout
+	print("SMOKE: мир построен, контейнеров=%d, огней=%d, ориентиров=%d" % [
+		world.containers.size(), world.fires.size(), world.landmarks.size()])
+
+	# 1. сюжетный диалог (как в настоящей игре)
+	smoke_mode = false
+	story.start()
+	await get_tree().create_timer(0.4).timeout
+	print("SMOKE: сюжетный диалог открыт=%s" % str(dialog.is_open))
+	if dialog.is_open:
+		dialog.pick(0)
+	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: после диалога modal='%s' пауза=%s" % [modal, str(get_tree().paused)])
+
+	# 2. обыскать тайник
+	var container: LootNode = world.nearest_container(player.global_position, 900.0)
+	if container != null:
+		container.take_contents()
+		print("SMOKE: обыскан %s, вес %.1f кг" % [container.search_id, GameState.total_weight()])
+
+	# 3. оружие и выстрел
+	GameState.add_item("pistol", 1, true)
+	GameState.add_item("ammo_9mm", 8, true)
+	GameState.add_item("dog_food", 2, true)
+	GameState.auto_equip()
+	player.try_shoot()
+	await get_tree().create_timer(0.6).timeout
+	print("SMOKE: выстрел, оружие=%s" % GameState.equipped)
+
+	# 4. грабитель
+	spawn_raider(player.global_position + Vector3(7, 0, 3))
+	await get_tree().create_timer(1.5).timeout
+	print("SMOKE: рейдеров в мире=%d" % get_tree().get_nodes_in_group("raiders").size())
+
+	# 5. собака и диалог имени
+	dog.interact(player)
+	await get_tree().create_timer(0.4).timeout
+	print("SMOKE: диалог имени открыт=%s" % str(dialog.is_open))
+	if dialog.is_open:
+		dialog.pick(0)
+	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: собака '%s', доверие=%d" % [GameState.dog_name(), int(GameState.dog["trust"])])
+
+	# 6. инвентарь и карта
+	_open_inventory()
+	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: инвентарь modal='%s'" % modal)
+	_close_modal()
+	_open_map()
+	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: карта modal='%s'" % modal)
+	_close_modal()
+
+	# 7. пауза
+	_open_pause_menu()
+	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: пауза modal='%s'" % modal)
+	if dialog.is_open:
+		dialog.pick(0)
+	await get_tree().create_timer(0.2).timeout
+
+	# 8. убежище: материалы, обустройство, улучшение, сон
+	for material in [["planks", 12], ["nails", 12], ["cloth", 6], ["scrap", 10], ["wood", 10], ["rope", 4]]:
+		GameState.add_item(String(material[0]), int(material[1]), true)
+	if not world.shelter_sites.is_empty():
+		var site: ShelterSite = world.shelter_sites[0]
+		player.global_position = site.global_position + Vector3(0, 0.3, 1.6)
+		await get_tree().create_timer(0.2).timeout
+		_open_shelter_panel()
+		await get_tree().create_timer(0.3).timeout
+		print("SMOKE: убежище modal='%s'" % modal)
+		if modal == "shelter":
+			shelter_ui.establish_here()
+			GameState.upgrade_shelter()
+			shelter_ui.refresh()
+			print("SMOKE: уровень убежища=%d" % int(GameState.shelter["level"]))
+			shelter_ui.close()
+			await get_tree().create_timer(0.2).timeout
+	_sleep_until_morning()
+	await get_tree().create_timer(0.3).timeout
+	print("SMOKE: после сна время=%s энергия=%d" % [GameState.time_string(), int(GameState.stats["energy"])])
+
+	# 9. погода, события, концовка-заглушка
+	GameState.weather = "rain"
+	GameState.tick(1.0, {"indoors": true, "near_fire": true, "shelter_level": 1})
+	GameState.advance_time(3.0)
+	GameState.add_stat("food", -30.0)
+	day_night.update()
+	weather._pick_weather()
+
+	# 10. сохранение и загрузка
+	GameState.save_game(player.global_position, false)
+	print("SMOKE: сохранение=%s" % str(GameState.has_save()))
+	var loaded := GameState.load_game()
+	print("SMOKE: загрузка=%s день=%d" % [str(loaded), GameState.day])
+
+	await get_tree().create_timer(0.5).timeout
+	print("SMOKE: OK")
+	get_tree().quit(0)
+
+
+func _process(delta: float) -> void:
+	if screen != Screen.GAME or get_tree().paused:
+		return
+	if player == null or not is_instance_valid(player):
+		return
+	_autosave_timer -= delta
+	if _autosave_timer <= 0.0:
+		_autosave_timer = AUTOSAVE_INTERVAL
+		GameState.save_game(player.global_position, false)
