@@ -259,6 +259,30 @@ def gen_dogfound():
     return s
 
 
+def gen_lamp_click():
+    n = int(0.10 * SR)
+    r = random.Random(91)
+    s = tone(n, 2400, 620, "square")
+    nz = highpass([r.uniform(-1.0, 1.0) for _ in range(n)], 0.55)
+    mixed = [0.55 * a + 0.45 * b for a, b in zip(s, nz)]
+    return apply_env(mixed, env_exp(n, 0.001, 11.0))
+
+
+def gen_lamp_buzz():
+    n = int(0.6 * SR)
+    r = random.Random(53)
+    hum = tone(n, 100, 96, "saw")
+    sub = tone(n, 50, 48)
+    nz = lowpass([r.uniform(-1.0, 1.0) for _ in range(n)], 0.18)
+    env = []
+    for i in range(n):
+        x = i / float(n)
+        pul = 0.55 + 0.45 * math.sin(2.0 * math.pi * 7.5 * i / SR)
+        env.append(min(1.0, x * 10.0) * math.exp(-2.2 * x) * pul)
+    s = [0.45 * a + 0.3 * b + 0.25 * c for a, b, c in zip(hum, sub, nz)]
+    return apply_env(s, env)
+
+
 def main():
     print("Генерация звуков в", OUT_DIR)
     write_wav("step.wav", gen_step(), 0.5)
@@ -276,6 +300,8 @@ def main():
     write_wav("fire.wav", gen_fire(), 0.55)
     write_wav("radio.wav", gen_radio(), 0.55)
     write_wav("trade.wav", gen_trade(), 0.45)
+    write_wav("lamp_click.wav", gen_lamp_click(), 0.45)
+    write_wav("lamp_buzz.wav", gen_lamp_buzz(), 0.4)
     write_wav("dog_found.wav", gen_dogfound(), 0.5)
     print("Готово.")
 

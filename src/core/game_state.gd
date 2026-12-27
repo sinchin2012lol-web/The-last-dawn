@@ -161,6 +161,9 @@ func new_game(difficulty_id: String = "") -> void:
 	shelter = {"found": false, "level": 0, "position": Vector3.ZERO}
 	inventory = []
 	looted = []
+	# в кармане с самого начала — фонарик и запас батареек
+	add_item("flashlight", 1, true)
+	add_item("batteries", 2, true)
 	flags = {"intro_seen": false}
 	objective = ""
 	ending_id = ""

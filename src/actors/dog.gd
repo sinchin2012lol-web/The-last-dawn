@@ -132,7 +132,7 @@ func interact(_p: Node) -> void:
 			_play_whine()
 	else:
 		GameState.pet_dog()
-		SFX.play_at("whine", self, global_position, -10.0, 1.4)
+		_whine(-10.0, 1.4)
 
 
 func _ask_name() -> void:
@@ -228,9 +228,9 @@ func _physics_process(delta: float) -> void:
 		"wait":
 			_whine_timer -= delta
 			if _whine_timer <= 0.0:
-				_whine_timer = randf_range(4.0, 8.0)
-				if player != null and global_position.distance_to(player.global_position) < 30.0:
-					_play_whine()
+				var hunger := 1.0 - clampf(float(GameState.dog["food"]) / 100.0, 0.0, 1.0)
+				_whine_timer = lerpf(9.0, 3.5, hunger) + randf_range(0.0, 2.0)
+				_play_whine()
 			if player != null and global_position.distance_to(player.global_position) < 6.0 and not _met_dialog_shown:
 				_met_dialog_shown = true
 				GameState.msg("Собака скулит и прижимается к земле. Она очень голодная.", "story")
@@ -392,8 +392,23 @@ func _bark() -> void:
 	SFX.play_at("bark", self, global_position, -6.0, randf_range(0.95, 1.1))
 
 
+## Скулёж слышно тем тише, чем дальше собака от игрока.
+func _whine(near_db: float, pitch: float) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var dist := global_position.distance_to(player.global_position)
+	if dist > 60.0:
+		return
+	var t := clampf(dist / 60.0, 0.0, 1.0)
+	var volume := lerpf(near_db, near_db - 32.0, t)
+	var chained := SFX.play_at("whine", self, global_position, volume, pitch)
+	if chained != null:
+		chained.unit_size = 8.0
+		chained.max_distance = 60.0
+
+
 func _play_whine() -> void:
-	SFX.play_at("whine", self, global_position, -5.0, randf_range(0.95, 1.05))
+	_whine(-3.0, randf_range(0.95, 1.05))
 
 
 # =====================================================================
@@ -404,7 +419,7 @@ func take_damage(amount: float, _from: Vector3 = Vector3.ZERO, _dir: Vector3 = V
 	if not bool(GameState.dog["alive"]):
 		return
 	GameState.damage_dog(amount)
-	SFX.play_at("whine", self, global_position, -3.0, 1.15)
+	_whine(-3.0, 1.15)
 	_tell_timer = 2.0
 
 

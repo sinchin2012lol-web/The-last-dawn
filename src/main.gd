@@ -43,7 +43,7 @@ func _ready() -> void:
 	_setup_ui()
 	_connect_signals()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	print("«Последний рассвет» 0.2 — главное меню готово")
+	print("«Последний рассвет» 0.2.1 — главное меню готово")
 	if _smoke_requested():
 		smoke_mode = true
 		call_deferred("_run_smoke_test")
@@ -272,6 +272,7 @@ func _start_new_game(difficulty: String) -> void:
 	_build_world()
 	_enter_game()
 	GameState.msg("Ты дома. Пока ещё дома.", "story")
+	GameState.msg("В кармане — фонарик. F включит его, батареек хватит ненадолго.", "info")
 
 
 func _continue_game() -> void:
@@ -661,6 +662,17 @@ func _run_smoke_test() -> void:
 	print("SMOKE: мир построен, контейнеров=%d, огней=%d, ориентиров=%d" % [
 		world.containers.size(), world.fires.size(), world.landmarks.size()])
 
+	# 0. механики 0.2.1: фонарик, подвал, лампы, скулёж
+	player.call("_toggle_flashlight")
+	print("SMOKE: фонарик=%s, заряд=%.0f%%, ламп в мире=%d" % [
+		str(player.flash_on), player.battery, get_tree().get_nodes_in_group("lamps").size()])
+	player.teleport(Vector3(150.0, -1.5, 136.0))
+	await get_tree().create_timer(0.9).timeout
+	print("SMOKE: подвал, высота игрока=%.2f" % player.global_position.y)
+	dog.call("_play_whine")
+	player.teleport(world.spawn_point)
+	await get_tree().create_timer(0.3).timeout
+
 	# 1. сюжетный диалог (как в настоящей игре)
 	smoke_mode = false
 	story.start()
@@ -719,8 +731,11 @@ func _run_smoke_test() -> void:
 	await get_tree().create_timer(0.2).timeout
 
 	# 8. убежище: материалы, обустройство, улучшение, сон
-	for material in [["planks", 12], ["nails", 12], ["cloth", 6], ["scrap", 10], ["wood", 10], ["rope", 4]]:
-		GameState.add_item(String(material[0]), int(material[1]), true)
+	# материалы кладём напрямую: проверяем убежище, а не лимит веса
+	GameState.inventory.clear()
+	for material in [["planks", 14], ["nails", 14], ["cloth", 8], ["scrap", 8], ["wood", 8], ["rope", 4]]:
+		GameState.inventory.append({"id": String(material[0]), "count": int(material[1])})
+	GameState.inventory_changed.emit()
 	if not world.shelter_sites.is_empty():
 		var site: ShelterSite = world.shelter_sites[0]
 		player.global_position = site.global_position + Vector3(0, 0.3, 1.6)
