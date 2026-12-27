@@ -9,6 +9,8 @@ on:
 
 env:
   GODOT_VERSION: 4.4.1
+  GAME_VERSION: "0.2"
+  RELEASE_TAG: v0.2.0
 
 permissions:
   contents: write
@@ -140,17 +142,17 @@ jobs:
       - name: Упаковать архив
         run: |
           cd build/windows
-          cp PosledniyRassvet.exe ../Posledniy-Rassvet-0.1-win64.exe
-          zip -9 ../Posledniy-Rassvet-0.1-win64.zip PosledniyRassvet.exe
+          cp PosledniyRassvet.exe ../Posledniy-Rassvet-${GAME_VERSION}-win64.exe
+          zip -9 ../Posledniy-Rassvet-${GAME_VERSION}-win64.zip PosledniyRassvet.exe
           ls -la ..
 
       - name: Артефакт сборки
         uses: actions/upload-artifact@v4
         with:
-          name: Posledniy-Rassvet-0.1-win64
+          name: Posledniy-Rassvet-${{ env.GAME_VERSION }}-win64
           path: |
-            build/Posledniy-Rassvet-0.1-win64.zip
-            build/Posledniy-Rassvet-0.1-win64.exe
+            build/Posledniy-Rassvet-${{ env.GAME_VERSION }}-win64.zip
+            build/Posledniy-Rassvet-${{ env.GAME_VERSION }}-win64.exe
           if-no-files-found: error
 
       - name: Публикация релиза
@@ -158,5 +160,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v0.1.0 >/dev/null 2>&1 || gh release create v0.1.0 --title "Последний рассвет 0.1.0" --notes-file RELEASE_NOTES.md
-          gh release upload v0.1.0 build/Posledniy-Rassvet-0.1-win64.zip build/Posledniy-Rassvet-0.1-win64.exe --clobber
+          gh release view $RELEASE_TAG >/dev/null 2>&1 || gh release create $RELEASE_TAG --title "Последний рассвет 0.2.0" --notes-file RELEASE_NOTES.md
+          gh release upload $RELEASE_TAG build/Posledniy-Rassvet-${GAME_VERSION}-win64.zip build/Posledniy-Rassvet-${GAME_VERSION}-win64.exe --clobber

@@ -47,6 +47,7 @@ var master_volume: float = 0.9
 var invert_y: bool = false
 var fov: float = 78.0
 var show_hints: bool = true
+var graphics_quality: int = 2  # 0 — низкое, 1 — среднее, 2 — высокое
 
 # --- состояние партии ---
 var seed_value: int = 0
@@ -119,6 +120,7 @@ func load_settings() -> void:
 	invert_y = bool(data.get("invert_y", invert_y))
 	fov = float(data.get("fov", fov))
 	show_hints = bool(data.get("show_hints", show_hints))
+	graphics_quality = clampi(int(data.get("graphics_quality", graphics_quality)), 0, 2)
 
 
 func save_settings() -> void:
@@ -132,6 +134,7 @@ func save_settings() -> void:
 		"invert_y": invert_y,
 		"fov": fov,
 		"show_hints": show_hints,
+		"graphics_quality": graphics_quality,
 	}, "\t"))
 	f.close()
 
