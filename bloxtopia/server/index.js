@@ -2,14 +2,13 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import * as store from './store.js';
 import { Hub } from './rooms.js';
 import { handleApi } from './api.js';
+import { assetRoot, isPackaged } from './runtime.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.join(__dirname, '..');
+const ROOT = assetRoot();
 const PUBLIC = path.join(ROOT, 'public');
 const SHARED = path.join(ROOT, 'shared');
 const PORT = Number(process.env.PORT || 3000);
@@ -44,6 +43,42 @@ function cookieValue(req, name) {
   return null;
 }
 
+function firstHeader(req, name) {
+  const raw = req.headers[name];
+  return String(Array.isArray(raw) ? raw[0] : raw || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+}
+
+function requestHost(req) {
+  return firstHeader(req, 'x-forwarded-host') || firstHeader(req, 'host');
+}
+
+/**
+ * Проверка источника для POST и WebSocket.
+ * За прокси (превью, туннели) Host может отличаться от Origin, поэтому
+ * смотрим ещё и x-forwarded-host и разрешаем локальные/превью-домены.
+ */
+function isAllowedOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  const host = requestHost(req);
+  if (parsed.host.toLowerCase() === host) return true;
+  const fwd = firstHeader(req, 'x-forwarded-host');
+  if (fwd && parsed.host.toLowerCase() === fwd) return true;
+  const name = parsed.hostname.toLowerCase();
+  if (name === 'localhost' || name === '127.0.0.1' || name === '::1' || name === '[::1]') return true;
+  if (name.endsWith('.e2b.app') || name.endsWith('.arena.ai') || name.endsWith('.arena.dev')) return true;
+  return false;
+}
+
 function send(res, status, body, headers = {}) {
   res.writeHead(status, {
     'X-Content-Type-Options': 'nosniff',
@@ -64,8 +99,9 @@ function readBody(req, limit = 64 * 1024) {
     req.on('data', (c) => {
       size += c.length;
       if (size > limit) {
+        chunks.length = 0;
+        req.pause();
         reject(new Error('Слишком большой запрос'));
-        req.destroy();
         return;
       }
       chunks.push(c);
@@ -107,16 +143,27 @@ const server = http.createServer(async (req, res) => {
   }
   const p = decodeURIComponent(url.pathname);
 
+  // CORS: приложение обычно живёт на том же хосте, но за превью-прокси
+  // источник может отличаться — разрешаем проверенным источникам с cookie.
+  if (req.headers.origin && isAllowedOrigin(req)) {
+    res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Vary', 'Origin');
+  }
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '86400');
+    return send(res, 204, '');
+  }
+
   // Защита от межсайтовых POST
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    const origin = req.headers.origin;
-    if (origin) {
-      try {
-        if (new URL(origin).host !== req.headers.host) return sendJson(res, 403, { error: 'Чужой origin' });
-      } catch {
-        return sendJson(res, 403, { error: 'Чужой origin' });
-      }
-    }
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !isAllowedOrigin(req)) {
+    return sendJson(res, 403, { error: 'Запрос с чужого сайта отклонён' });
+  }
+
+  if (p === '/api/health') {
+    return sendJson(res, 200, { ok: true, uptime: Math.round(process.uptime()) });
   }
 
   if (p.startsWith('/api/')) {
@@ -180,14 +227,7 @@ server.on('upgrade', (req, socket, head) => {
     return socket.destroy();
   }
   if (url.pathname !== '/ws') return socket.destroy();
-  const origin = req.headers.origin;
-  if (origin) {
-    try {
-      if (new URL(origin).host !== req.headers.host) return socket.destroy();
-    } catch {
-      return socket.destroy();
-    }
-  }
+  if (!isAllowedOrigin(req)) return socket.destroy();
   const token = cookieValue(req, 'blox_session');
   const user = store.userByToken(token);
   req.bloxUser = user;
@@ -225,8 +265,28 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => clearTimeout(timer));
 });
 
+let portAttempts = 0;
+server.on('error', (err) => {
+  // Порт занят (например, уже запущен второй экземпляр) — пробуем следующие.
+  if (err.code === 'EADDRINUSE' && !process.env.PORT && portAttempts < 5) {
+    portAttempts += 1;
+    server.listen(PORT + portAttempts, HOST);
+    return;
+  }
+  console.error('Не удалось запустить сервер:', err.message);
+  process.exit(1);
+});
+
 server.listen(PORT, HOST, () => {
-  console.log(`BLOXTOPIA запущена: http://localhost:${PORT}`);
+  const url = `http://localhost:${server.address().port}`;
+  console.log(`BLOXTOPIA запущена: ${url}`);
+  // В собранном .exe сразу открываем браузер, чтобы не искать адрес вручную.
+  if (isPackaged && process.env.BLOX_NO_BROWSER !== '1') {
+    const cmd = process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`;
+    import('node:child_process')
+      .then(({ exec }) => exec(cmd, () => {}))
+      .catch(() => {});
+  }
 });
 
 process.on('SIGINT', () => {

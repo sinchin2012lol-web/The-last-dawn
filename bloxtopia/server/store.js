@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import { demoBest } from './seed.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { dataDir } from './runtime.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = process.env.BLOX_DATA_DIR || path.join(__dirname, '..', 'data');
+// В обычном запуске — папка проекта, в собранном .exe — папка рядом с бинарником.
+const DATA_DIR = dataDir();
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 const emptyDb = { users: [], sessions: [], createdAt: new Date().toISOString() };

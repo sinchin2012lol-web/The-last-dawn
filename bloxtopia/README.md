@@ -9,6 +9,21 @@
 
 ---
 
+## Скачать
+
+Готовые сборки лежат в [Releases](https://github.com/sinchin2012lol-web/The-last-dawn/releases/latest):
+
+- **`BLOXTOPIA-1.0.0-win64.exe`** — одиночный файл для Windows 10/11 x64.
+  Node.js не нужен: запусти `.exe`, сервер поднимется на `http://localhost:3000`,
+  браузер откроется сам. База сохраняется в папку `bloxtopia-data` рядом с `.exe`.
+  Файл не подписан сертификатом, поэтому SmartScreen может спросить
+  «Подробнее → Выполнить всё равно».
+- **`bloxtopia-1.0.0-source.zip`** — исходники для любого ОС. Нужен Node.js 20+:
+  распакуй и запусти `start.bat` (Windows) или `./start.sh` (Linux/macOS),
+  либо вручную `npm install && npm start`.
+
+---
+
 ## Что внутри
 
 | Блок | Что умеет |
@@ -49,6 +64,26 @@ npm run dev
 ```
 
 ---
+
+## Сборка .exe и архива
+
+```bash
+npm install
+npm run build:exe -- --node /путь/к/node(.exe) --out dist/BLOXTOPIA.exe
+npm run build:zip
+```
+
+`build:exe` собирает сервер в один CommonJS-файл (esbuild), вшивает `public/`,
+`shared/` и `three.module.js` в SEA-блоб и внедряет его в бинарник Node
+(Single Executable Application). Версия Node для блоба и для бинарника должна
+совпадать; для кросс-сборки под Windows укажи `--gen` с Linux-нодой той же версии:
+
+```bash
+node scripts/build-exe.mjs --node node.exe --gen ./node --out dist/BLOXTOPIA.exe
+```
+
+Первый запуск `.exe` распаковывает ассеты в `%TEMP%\bloxtopia-<hash>` и создаёт
+рядом с собой папку `bloxtopia-data` для аккаунтов и рекордов.
 
 ## Управление
 
@@ -117,6 +152,19 @@ bloxtopia/
 Тот же код используется в редакторе (превью), в игре и для чужих игроков.
 
 ---
+
+## Если пишет «Failed to fetch»
+
+Это ошибка сети, а не ответ сервера — браузер не смог достучаться до `/api/*`.
+Что делать:
+
+1. Проверь, что сервер запущен: открой `http://localhost:3000/api/health` —
+   должно быть `{"ok":true,...}`.
+2. Если сайт открыт через превью-туннель (например, `*.e2b.app`), обнови страницу
+   после старта сервера: туннель не переживает перезапуск процесса.
+3. Сервер теперь принимает запросы за прокси (сверяет `Origin` и
+   `x-forwarded-host`), отвечает на CORS-preflight и повторяет GET-запросы,
+   поэтому после обновления страницы ошибка не появляется.
 
 ## Безопасность и ограничения
 

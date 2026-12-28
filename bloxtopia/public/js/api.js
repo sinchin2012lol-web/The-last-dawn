@@ -1,10 +1,22 @@
-async function req(path, options = {}) {
-  const opts = { method: options.method || 'GET', credentials: 'same-origin', headers: {} };
+async function req(path, options = {}, attempt = 0) {
+  const opts = { method: options.method || 'GET', credentials: 'include', headers: {} };
   if (options.body !== undefined) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(options.body);
   }
-  const res = await fetch(path, opts);
+  let res;
+  try {
+    res = await fetch(path, opts);
+  } catch {
+    // GET повторяем пару раз: сеть могла моргнуть или сервер перезапускался
+    if (opts.method === 'GET' && attempt < 2) {
+      await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+      return req(path, options, attempt + 1);
+    }
+    const err = new Error('Нет связи с сервером. Проверь интернет и обнови страницу.');
+    err.network = true;
+    throw err;
+  }
   let data = {};
   try {
     data = await res.json();

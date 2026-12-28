@@ -5,7 +5,10 @@
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
-    "dev": "node --watch server/index.js"
+    "dev": "node --watch server/index.js",
+    "build:server": "node scripts/build-server.mjs",
+    "build:exe": "node scripts/build-exe.mjs",
+    "build:zip": "node scripts/build-zip.mjs"
   },
   "keywords": [
     "roblox",
@@ -24,5 +27,9 @@
   "type": "module",
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6"
   }
 }
