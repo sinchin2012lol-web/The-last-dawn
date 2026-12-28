@@ -640,3 +640,19 @@ body.playing main {
   background: rgba(255, 255, 255, 0.92);
   color: #16181d;
 }
+
+/* Виньетка и лёгкая насыщенность поверх 3D-сцены */
+#game-canvas {
+  filter: saturate(1.06) contrast(1.03);
+}
+.play-root::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 52%, rgba(4, 8, 16, 0.38) 100%);
+  z-index: 1;
+}
+.play-root .hud {
+  z-index: 2;
+}

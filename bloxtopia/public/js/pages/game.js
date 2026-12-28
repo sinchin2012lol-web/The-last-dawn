@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { esc, fmtNum, fmtMs, gameCard, section, icons, diffClass } from '../ui.js';
+import { esc, fmtNum, fmtMs, gameCard, section, icons, diffClass, playersLabel } from '../ui.js';
 
 export async function render({ id }) {
   const data = await api.place(id);
@@ -68,7 +68,8 @@ export async function render({ id }) {
         <aside class="play-panel">
           <div class="panel">
             <button class="btn dark lg" data-play="${esc(p.id)}" style="width:100%">${icons.play} Играть</button>
-            <div class="online-line" style="margin-top:12px"><span class="live-dot"></span><span>${fmtNum(p.online)} игроков в игре</span></div>
+            <div class="online-line" style="margin-top:12px"><span class="live-dot"></span><span>${p.online > 0 ? `${playersLabel(p.online)} сейчас в игре` : 'Сейчас никого — заходи первым'}</span></div>
+            <div class="online-line" style="margin-top:6px;color:#8a909c"><span>Визитов: ${fmtNum(p.visits || 0)}</span></div>
             <h2 style="margin:18px 0 10px">Серверы</h2>
             <div class="server-list">
               ${rooms

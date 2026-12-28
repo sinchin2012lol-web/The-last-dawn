@@ -4,9 +4,9 @@
 export const THEMES = {
   sky: {
     label: 'Небо',
-    skyTop: '#4fa8f0',
-    skyBottom: '#d9f3ff',
-    fog: '#cbe9ff',
+    skyTop: '#2f86d8',
+    skyBottom: '#79c0f2',
+    fog: '#b9dcf7',
     hemi: ['#dff3ff', '#4b7a3a', 1.0],
     sun: '#fff8e2',
     sunIntensity: 2.0,
@@ -58,8 +58,8 @@ export const THEMES = {
   },
   candy: {
     label: 'Конфеты',
-    skyTop: '#ffb0d9',
-    skyBottom: '#fff0f7',
+    skyTop: '#ff9ccd',
+    skyBottom: '#ffe7f3',
     fog: '#ffd9ec',
     hemi: ['#fff0f7', '#c26a9a', 1.1],
     sun: '#fffaf0',
@@ -139,7 +139,6 @@ export const PLACES = [
     theme: 'sky',
     seed: 1207,
     creator: 'BloxTopia Studio',
-    basePlayers: 4820,
     tagline: 'Башня из блоков до самого неба',
     desc: 'Классическое обби: прыгай по синим плитам, собирай монеты и доберись до вершины башни. Чекпоинты сохраняют прогресс, так что упасть не страшно — страшно не попробовать ещё раз.',
     gen: { length: 42, gap: [2.0, 3.6], rise: [0.6, 1.5], hazard: 0.06, bounce: 0.12, checkpointsEvery: 6, deco: 26 }
@@ -152,7 +151,6 @@ export const PLACES = [
     theme: 'lava',
     seed: 8842,
     creator: 'VolcanoGames',
-    basePlayers: 3915,
     tagline: 'Не наступи в лаву. Серьёзно.',
     desc: 'Раскалённые платформы, огненные ловушки и очень мало времени на раздумья. Один неверный шаг — и ты снова на чекпоинте. Награда ждёт на самом верху кратера.',
     gen: { length: 44, gap: [2.2, 3.8], rise: [0.7, 1.7], hazard: 0.22, bounce: 0.14, checkpointsEvery: 6, deco: 20 }
@@ -165,7 +163,6 @@ export const PLACES = [
     theme: 'neon',
     seed: 5109,
     creator: 'NightshiftGames',
-    basePlayers: 2760,
     tagline: 'Скорость, неон и пустота под ногами',
     desc: 'Длинные пролёты, узкие плиты и неоновый город внизу. Здесь ценится не осторожность, а ритм: не останавливайся, пока не увидишь финиш.',
     gen: { length: 50, gap: [2.6, 4.0], rise: [0.4, 1.4], hazard: 0.16, bounce: 0.18, checkpointsEvery: 7, deco: 34 }
@@ -178,7 +175,6 @@ export const PLACES = [
     theme: 'candy',
     seed: 3311,
     creator: 'SugarBlox',
-    basePlayers: 2140,
     tagline: 'Мягкие плиты, сладкие монеты',
     desc: 'Самое доброе обби на платформе: широкие плиты, редкие ловушки и много монет. Отличное место, чтобы начать, если ты впервые прыгаешь по блокам.',
     gen: { length: 36, gap: [1.8, 3.0], rise: [0.5, 1.3], hazard: 0.03, bounce: 0.16, checkpointsEvery: 5, deco: 24 }
@@ -191,7 +187,6 @@ export const PLACES = [
     theme: 'sky',
     seed: 7712,
     creator: 'CloudWorks',
-    basePlayers: 1870,
     tagline: 'Острова в облаках и длинный путь вверх',
     desc: 'Прыгай между парящими островами, ищи батуты и собирай монеты. Часть пути проходит над облаками — не смотри вниз, если боишься высоты.',
     gen: { length: 46, gap: [2.4, 4.0], rise: [0.6, 1.8], hazard: 0.08, bounce: 0.24, checkpointsEvery: 6, deco: 38 }
@@ -204,7 +199,6 @@ export const PLACES = [
     theme: 'snow',
     seed: 6604,
     creator: 'PolarTeam',
-    basePlayers: 1520,
     tagline: 'Ледяные плиты и честные падения',
     desc: 'Зимнее обби для тех, кто уже освоил прыжки: узкие плиты, большие разрывы и холодный ветер. Держи темп и не останавливайся на краю.',
     gen: { length: 48, gap: [2.8, 4.2], rise: [0.8, 1.8], hazard: 0.18, bounce: 0.12, checkpointsEvery: 7, deco: 28 }
@@ -217,7 +211,6 @@ export const PLACES = [
     theme: 'sunset',
     seed: 9038,
     creator: 'GoldenHour',
-    basePlayers: 1290,
     tagline: 'Закат, крыши и прыжки над пропастью',
     desc: 'Тёплый закатный мир, где платформы похожи на крыши домов. Средняя сложность, красивые виды и много монет для тех, кто не спешит.',
     gen: { length: 40, gap: [2.2, 3.7], rise: [0.5, 1.5], hazard: 0.12, bounce: 0.15, checkpointsEvery: 6, deco: 30 }
@@ -230,7 +223,6 @@ export const PLACES = [
     theme: 'plate',
     seed: 1972,
     creator: 'BloxTopia',
-    basePlayers: 3540,
     tagline: 'Тот самый зелёный базовый блок',
     desc: 'Плоская зелёная плита, башня из блоков и полная свобода. Прыгай, строй маршруты в голове и забирайся наверх — как в старые добрые времена.',
     gen: { length: 30, gap: [1.6, 2.8], rise: [0.7, 1.4], hazard: 0.0, bounce: 0.2, checkpointsEvery: 5, deco: 40, baseplate: true }

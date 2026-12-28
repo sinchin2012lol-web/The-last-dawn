@@ -1,8 +1,7 @@
 // Мультиплеер: комнаты (серверы) на каждое место, тик 15 Гц, авторитетные монеты,
 // чекпоинты и финиш. Клиент только присылает своё положение — всё остальное решает сервер.
 import { WebSocket } from 'ws';
-import { generateLevel } from '../shared/level.js';
-import { PLACES, PLACE_BY_ID } from '../shared/places.js';
+import { levelFromPlace } from '../shared/level.js';
 import * as store from './store.js';
 
 const MAX_PER_ROOM = 12;
@@ -23,12 +22,13 @@ const dist2 = (a, b) => {
 let guestNo = 1000 + Math.floor(Math.random() * 8000);
 
 class Room {
-  constructor(placeId, index) {
-    this.placeId = placeId;
-    this.id = `${placeId}#${index}`;
+  constructor(place, index) {
+    this.place = place;
+    this.placeId = place.id;
+    this.id = `${place.id}#${index}`;
     this.index = index;
     this.name = `Сервер ${index}`;
-    this.level = generateLevel(placeId);
+    this.level = levelFromPlace(place);
     this.players = new Map();
     this.coins = new Map(this.level.coins.map((c) => [c.id, 0]));
     this.coinById = new Map(this.level.coins.map((c) => [c.id, c]));
@@ -130,7 +130,7 @@ export class Hub {
 
   onlineByPlace() {
     const out = {};
-    for (const p of PLACES) out[p.id] = this.onlineCount(p.id);
+    for (const p of store.allPlaces()) out[p.id] = this.onlineCount(p.id);
     return out;
   }
 
@@ -138,24 +138,24 @@ export class Hub {
     return [...this.rooms.values()].reduce((s, r) => s + r.size, 0);
   }
 
-  pickRoom(placeId) {
-    const rooms = this.roomsFor(placeId);
+  pickRoom(place) {
+    const rooms = this.roomsFor(place.id);
     const open = rooms.filter((r) => r.size < MAX_PER_ROOM).sort((a, b) => a.index - b.index);
     if (open.length) return open[0];
     const index = rooms.length + 1;
-    const room = new Room(placeId, index);
+    const room = new Room(place, index);
     this.rooms.set(room.id, room);
     return room;
   }
 
   join(ws, placeId, user, guestName, guestAvatar) {
-    const place = PLACE_BY_ID[placeId];
+    const place = store.getPlace(placeId);
     if (!place) {
       ws.send(JSON.stringify({ t: 'error', message: 'Такого места нет' }));
       ws.close();
       return;
     }
-    const room = this.pickRoom(placeId);
+    const room = this.pickRoom(place);
     const name = user ? user.name : (store.normalizeName(guestName) || `Гость${guestNo++}`);
     const avatar = user ? store.sanitizeAvatar(user.avatar || store.randomAvatar()) : store.sanitizeAvatar(guestAvatar || store.randomAvatar());
 
@@ -181,6 +181,7 @@ export class Hub {
     ws.player = player;
     room.add(player);
     if (user) store.addStats(user, { visits: 1 });
+    store.bumpPlaceVisits(place.id);
 
     ws.on('message', (raw) => this.onMessage(player, raw));
     ws.on('close', () => this.leave(player));

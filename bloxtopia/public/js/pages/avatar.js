@@ -3,9 +3,9 @@ import { esc, toast } from '../ui.js';
 import { createAvatarPreview, drawFace } from '../avatar3d.js';
 import { currentAvatar, saveGuest } from '../main.js';
 
-const SKINS = ['#f5cd30', '#f6c89a', '#e8b07a', '#c98b57', '#a1663a', '#6f4526', '#d9d9d9', '#9dd9a5'];
-const SHIRTS = ['#0f9bd7', '#e2231a', '#3fa34d', '#8e44ad', '#f39c12', '#1f2a44', '#ffffff', '#ff6fa5', '#00b8a9', '#ff8a5c', '#2d3436', '#6c5ce7'];
-const PANTS = ['#2f3b52', '#1f2a44', '#4a4a4a', '#6b3fa0', '#2f7d4f', '#8b4513', '#ffffff', '#0f9bd7', '#e2231a', '#3d3d3d', '#c98b57', '#00b8a9'];
+const SKINS = ['#f5cd30', '#ffd9a0', '#f6c89a', '#e8b07a', '#c98b57', '#a1663a', '#6f4526', '#4a2f1c', '#d9d9d9', '#9dd9a5', '#8fd4c1', '#c9a7ff'];
+const SHIRTS = ['#0f9bd7', '#e2231a', '#3fa34d', '#8e44ad', '#f39c12', '#1f2a44', '#ffffff', '#ff6fa5', '#00b8a9', '#ff8a5c', '#2d3436', '#6c5ce7', '#22d3ee', '#fde047', '#84cc16', '#fb7185'];
+const PANTS = ['#2f3b52', '#1f2a44', '#4a4a4a', '#6b3fa0', '#2f7d4f', '#8b4513', '#ffffff', '#0f9bd7', '#e2231a', '#3d3d3d', '#c98b57', '#00b8a9', '#f39c12', '#5b21b6'];
 const HAT_ICONS = {
   none: '<path d="M5 12h14"/>',
   cap: '<path d="M4 14a8 8 0 0 1 16 0"/><path d="M4 14h16"/><path d="M16 14v3h5"/>',
@@ -13,17 +13,33 @@ const HAT_ICONS = {
   crown: '<path d="M3 18h18l-1-9-4.5 3L12 5 8.5 12 4 9z"/>',
   headphones: '<path d="M4 13a8 8 0 0 1 16 0"/><rect x="2.5" y="13" width="4" height="6" rx="2"/><rect x="17.5" y="13" width="4" height="6" rx="2"/>',
   horns: '<path d="M6 2c0 4 2 7 5 9"/><path d="M18 2c0 4-2 7-5 9"/>',
-  halo: '<ellipse cx="12" cy="6" rx="7" ry="3"/>'
+  halo: '<ellipse cx="12" cy="6" rx="7" ry="3"/>',
+  beanie: '<path d="M5 14a7 7 0 0 1 14 0v3H5z"/><path d="M5 17h14"/><circle cx="12" cy="4" r="1.6"/>',
+  wizard: '<path d="M12 2 8 16h8z"/><path d="M4 17h16"/><path d="M12 8v1M10 12h1"/>',
+  bucket: '<path d="M8 9h8l1 7H7z"/><ellipse cx="12" cy="17" rx="8" ry="2"/>',
+  propeller: '<path d="M5 15a7 7 0 0 1 14 0"/><path d="M12 8V5M7 5l10 2M17 5 7 7"/>',
+  bunny: '<path d="M9 14V4c0-2-3-2-3 0v10"/><path d="M18 14V4c0-2-3-2-3 0v10"/><path d="M5 15h14"/>',
+  antenna: '<path d="M12 16V7"/><circle cx="12" cy="5" r="2"/><path d="M8 17h8"/>',
+  viking: '<path d="M5 14a8 8 0 0 1 14 0"/><path d="M4 13c-2-1-3-3-2-5 2 1 3 2 4 3"/><path d="M20 13c2-1 3-3 2-5-2 1-3 2-4 3"/><path d="M12 12v5"/>',
+  pirate: '<path d="M4 12a8 8 0 0 1 16 0"/><path d="M18 12l3-2-2 5"/><path d="M6 15h12"/>'
 };
 
 const HATS = [
   ['none', 'Без шляпы'],
   ['cap', 'Кепка'],
+  ['beanie', 'Шапка'],
   ['tophat', 'Цилиндр'],
   ['crown', 'Корона'],
+  ['wizard', 'Колпак'],
+  ['bucket', 'Панама'],
+  ['propeller', 'Пропеллер'],
   ['headphones', 'Наушники'],
+  ['bunny', 'Зайчик'],
   ['horns', 'Рожки'],
-  ['halo', 'Нимб']
+  ['viking', 'Шлем'],
+  ['pirate', 'Бандана'],
+  ['halo', 'Нимб'],
+  ['antenna', 'Антенна']
 ];
 const FACES = [
   ['smile', 'Улыбка'],
@@ -31,7 +47,14 @@ const FACES = [
   ['cool', 'Очки'],
   ['wink', 'Подмигивание'],
   ['robot', 'Робот'],
-  ['angry', 'Злой']
+  ['angry', 'Злой'],
+  ['surprised', 'Удивление'],
+  ['tongue', 'Язык'],
+  ['sleepy', 'Сонный'],
+  ['love', 'Влюблённый'],
+  ['cat', 'Котик'],
+  ['skull', 'Череп'],
+  ['ninja', 'Ниндзя']
 ];
 
 const swatches = (list, key, active) =>

@@ -1,7 +1,19 @@
 // 3D-движок мира: блочный аватар, физика прыжков, камера от третьего лица,
 // монеты, чекпоинты, финиш и остальные игроки.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from '../../vendor/RoundedBoxGeometry.js';
 import { createAvatar, poseAvatar, nameSprite } from '../avatar3d.js';
+
+const roundedCache = new Map();
+/** Скруглённая геометрия платформ: блоки выглядят мягче, чем голые кубы. */
+function plateGeometry(w, h, d) {
+  const key = `${w}:${h}:${d}`;
+  if (!roundedCache.has(key)) {
+    const radius = Math.min(0.18, Math.min(w, h, d) * 0.2);
+    roundedCache.set(key, new RoundedBoxGeometry(w, h, d, 2, radius));
+  }
+  return roundedCache.get(key);
+}
 
 const GRAVITY = 54;
 const JUMP = 17.5;
@@ -86,24 +98,58 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(1.8, window.devicePixelRatio || 1));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.NeutralToneMapping || THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(new THREE.Color(theme.fog), 90, 460);
+    this.scene.fog = new THREE.Fog(new THREE.Color(theme.fog), 150, 620);
 
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1400);
 
-    // Небо: градиентная сфера
-    const skyGeo = new THREE.SphereGeometry(900, 24, 16);
+    // Небо: градиент, полоса горизонта, солнце и звёзды для тёмных тем
+    const skyGeo = new THREE.SphereGeometry(900, 32, 20);
+    const dark = new THREE.Color(theme.skyTop).getHSL({}).l < 0.45;
     const skyMat = new THREE.ShaderMaterial({
       uniforms: {
         top: { value: new THREE.Color(theme.skyTop) },
-        bottom: { value: new THREE.Color(theme.skyBottom) }
+        bottom: { value: new THREE.Color(theme.skyBottom) },
+        horizon: { value: new THREE.Color(theme.fog) },
+        sunColor: { value: new THREE.Color(theme.sun) },
+        sunDir: { value: new THREE.Vector3(-420, 190, -520).normalize() },
+        stars: { value: dark ? (this.level.themeKey === 'neon' ? 1 : 0.55) : 0.0 },
+        glow: { value: theme.glow || 0.05 }
       },
-      vertexShader: 'varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader:
-        'uniform vec3 top; uniform vec3 bottom; varying vec3 vPos; void main(){ float h = clamp(normalize(vPos).y * 1.4 + 0.35, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, h), 1.0); }',
+      vertexShader:
+        'varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `
+        uniform vec3 top; uniform vec3 bottom; uniform vec3 horizon; uniform vec3 sunColor;
+        uniform vec3 sunDir; uniform float stars; uniform float glow;
+        varying vec3 vPos;
+        float hash(vec3 p) {
+          return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        }
+        void main() {
+          vec3 dir = normalize(vPos);
+          float h = clamp(dir.y * 1.6 + 0.06, 0.0, 1.0);
+          vec3 col = mix(bottom, top, pow(h, 0.62));
+          float band = exp(-abs(dir.y) * 14.0);
+          col = mix(col, horizon, band * 0.22);
+          float sd = max(dot(dir, normalize(sunDir)), 0.0);
+          col += sunColor * pow(sd, 320.0) * 2.2;
+          col += sunColor * pow(sd, 9.0) * (0.05 + glow * 0.35);
+          if (stars > 0.01 && dir.y > 0.02) {
+            float n = hash(dir * 240.0);
+            float s = smoothstep(0.9975, 1.0, n);
+            float twinkle = 0.6 + 0.4 * sin(dir.x * 120.0 + dir.z * 90.0);
+            col += vec3(0.9, 0.95, 1.0) * s * stars * 1.8 * twinkle;
+          }
+          gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
       side: THREE.BackSide,
       depthWrite: false,
       fog: false
@@ -139,16 +185,45 @@ export class Game {
       new THREE.SpriteMaterial({ map: glowTexture(theme.sun), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })
     );
     sunSprite.position.set(-420, 190, -520);
-    sunSprite.scale.set(210, 210, 1);
-    sunSprite.material.opacity = 0.85;
+    sunSprite.scale.set(140, 140, 1);
+    sunSprite.material.opacity = 0.45;
     this.scene.add(sunSprite);
 
     const core = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: glowTexture('#ffffff'), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })
     );
     core.position.copy(sunSprite.position);
-    core.scale.set(58, 58, 1);
+    core.scale.set(40, 40, 1);
+    core.material.opacity = 0.85;
     this.scene.add(core);
+
+    // Контровой свет: подсвечивает контур аватара и блоков
+    const rim = new THREE.DirectionalLight(new THREE.Color(theme.sun), 0.5);
+    rim.position.set(60, 34, 70);
+    this.scene.add(rim);
+
+    // Лёгкая «пыль» в воздухе для объёма
+    const dustCount = window.innerWidth < 720 ? 60 : 150;
+    const positions = new Float32Array(dustCount * 3);
+    const bounds = this.level.bounds || { minX: -60, maxX: 60, minZ: -60, maxZ: 60, maxY: 60 };
+    for (let i = 0; i < dustCount; i += 1) {
+      positions[i * 3] = bounds.minX + Math.random() * (bounds.maxX - bounds.minX);
+      positions[i * 3 + 1] = 2 + Math.random() * Math.min(70, bounds.maxY + 10);
+      positions[i * 3 + 2] = bounds.minZ + Math.random() * (bounds.maxZ - bounds.minZ);
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const dustMat = new THREE.PointsMaterial({
+      color: new THREE.Color(theme.sun),
+      size: 0.3,
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true
+    });
+    this.dust = new THREE.Points(dustGeo, dustMat);
+    this.scene.add(this.dust);
   }
 
   buildWorld() {
@@ -194,10 +269,11 @@ export class Game {
           : p.kind === 'finish'
             ? new THREE.MeshStandardMaterial({ color, emissive: new THREE.Color(theme.finish), emissiveIntensity: 0.35, roughness: 0.5, metalness: 0.2 })
             : p.kind === 'checkpoint'
-              ? new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: new THREE.Color(theme.checkpoint), emissiveIntensity: 0.15, roughness: 0.55 })
+              ? new THREE.MeshStandardMaterial({ color: theme.checkpoint, emissive: new THREE.Color(theme.checkpoint), emissiveIntensity: 0.22, roughness: 0.55 })
               : mat(color);
 
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), material);
+      const big = p.w * p.h * p.d > 4000;
+      const mesh = new THREE.Mesh(big ? new THREE.BoxGeometry(p.w, p.h, p.d) : plateGeometry(p.w, p.h, p.d), material);
       mesh.position.set(p.x, p.y + p.h / 2, p.z);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -209,14 +285,14 @@ export class Game {
 
       // Шпильки-«студы» сверху, как на классических блоках
       if ((p.kind === 'solid' || p.kind === 'start') && p.w * p.d < 500) {
-        const step = p.w * p.d > 120 ? 2.4 : 1.35;
+        const step = p.w * p.d > 120 ? 2.2 : 1.45;
         const nx = Math.floor((p.w - 1) / step);
         const nz = Math.floor((p.d - 1) / step);
         for (let ix = 0; ix < nx; ix++) {
           for (let iz = 0; iz < nz; iz++) {
             studPositions.push({
               x: p.x - p.w / 2 + step * (ix + 0.5) + (p.w - nx * step) / 2,
-              y: p.y + p.h + 0.045,
+              y: p.y + p.h + 0.085,
               z: p.z - p.d / 2 + step * (iz + 0.5) + (p.d - nz * step) / 2,
               color
             });
@@ -226,10 +302,10 @@ export class Game {
 
       if (p.kind === 'checkpoint') {
         const beam = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.75, 0.75, 7, 16, 1, true),
-          new THREE.MeshBasicMaterial({ color: theme.checkpoint, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })
+          new THREE.CylinderGeometry(0.62, 0.62, 5.5, 16, 1, true),
+          new THREE.MeshBasicMaterial({ color: theme.checkpoint, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
         );
-        beam.position.set(p.x, p.y + p.h + 3.5, p.z);
+        beam.position.set(p.x, p.y + p.h + 2.75, p.z);
         this.worldGroup.add(beam);
         const ring = new THREE.Mesh(
           new THREE.TorusGeometry(1.1, 0.07, 8, 28),
@@ -244,27 +320,30 @@ export class Game {
 
     // Инстансы шпилек
     if (studPositions.length) {
-      const geo = new THREE.CylinderGeometry(0.16, 0.16, 0.09, 10);
-      const inst = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.04 }), studPositions.length);
+      const geo = new THREE.CylinderGeometry(0.56, 0.6, 0.3, 14);
+      const inst = new THREE.InstancedMesh(
+        geo,
+        new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0.02 }),
+        studPositions.length
+      );
       const m = new THREE.Matrix4();
       const col = new THREE.Color();
       studPositions.forEach((s, i) => {
         m.makeTranslation(s.x, s.y, s.z);
         inst.setMatrixAt(i, m);
-        col.set(s.color).lerp(new THREE.Color('#ffffff'), 0.22);
+        col.set(s.color).lerp(new THREE.Color('#ffffff'), 0.12);
         inst.setColorAt(i, col);
       });
-      inst.receiveShadow = true;
       this.worldGroup.add(inst);
     }
 
     // Финиш: кольцо и колонна света
     const f = this.level.finish;
     const finishBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.3, 1.3, 16, 20, 1, true),
-      new THREE.MeshBasicMaterial({ color: theme.finish, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.CylinderGeometry(1.05, 1.05, 9.5, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: theme.finish, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
     );
-    finishBeam.position.set(f.x, f.y + 8, f.z);
+    finishBeam.position.set(f.x, f.y + 4.75, f.z);
     this.worldGroup.add(finishBeam);
     this.finishRing = new THREE.Mesh(
       new THREE.TorusGeometry(1.5, 0.12, 10, 32),
@@ -785,6 +864,10 @@ export class Game {
     this.updateCoins();
     this.updateCamera(dt);
     this.updateSun();
+    if (this.dust) {
+      this.dust.rotation.y += dt * 0.012;
+      this.dust.material.opacity = 0.2 + Math.sin(this.time * 0.6) * 0.06;
+    }
 
     // Отправка состояния
     this.netAcc += dt;
@@ -893,10 +976,10 @@ function makeCloud(size, color) {
     color,
     roughness: 1,
     transparent: true,
-    opacity: 0.6,
+    opacity: 0.5,
     fog: true,
     emissive: new THREE.Color(color),
-    emissiveIntensity: 0.38
+    emissiveIntensity: 0.18
   });
   const parts = [
     [0, 0, 0, 1],
@@ -928,7 +1011,7 @@ function textSprite(text, color, bg) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  sprite.scale.set(2.6, 0.65, 1);
+  sprite.scale.set(2.3, 0.58, 1);
   return sprite;
 }
 

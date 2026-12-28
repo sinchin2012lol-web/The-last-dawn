@@ -4,6 +4,16 @@ export const esc = (s) =>
 
 export const fmtNum = (n) => new Intl.NumberFormat('ru-RU').format(Math.round(n || 0));
 
+// «1 игрок», «2 игрока», «5 игроков» — чтобы живые счётчики читались по-русски
+export function playersLabel(n) {
+  const num = Math.round(Number(n) || 0);
+  const mod10 = num % 10;
+  const mod100 = num % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${num} игрок`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${num} игрока`;
+  return `${num} игроков`;
+}
+
 export function fmtMs(ms) {
   if (!ms && ms !== 0) return '—';
   const total = ms / 1000;
@@ -50,14 +60,16 @@ export function avatarBadge(avatar) {
 }
 
 export function gameCard(p) {
+  const live = Math.max(0, Math.round(p.online || 0));
   return `<a class="card" href="#/games/${esc(p.id)}">
     <div class="thumb">
       <img src="${esc(p.thumb)}" alt="${esc(p.title)}" loading="lazy">
-      <div class="badge-live"><span class="dot"></span>${fmtNum(p.online)}</div>
+      <div class="badge-live ${live ? '' : 'is-zero'}" title="${live ? `Сейчас играют: ${live}` : 'Сейчас никого — заходи первым'}"><span class="dot"></span>${fmtNum(live)}</div>
+      ${p.custom ? `<div class="badge-author">мир игрока</div>` : ''}
       <div class="play-hover"><span>Играть</span></div>
     </div>
     <h3>${esc(p.title)}</h3>
-    <p class="meta">${esc(p.genre)}<span class="sep"></span><span class="diff ${diffClass(p.difficulty)}">${esc(p.difficulty)}</span></p>
+    <p class="meta">${esc(p.genre)}<span class="sep"></span><span class="diff ${diffClass(p.difficulty)}">${esc(p.difficulty)}</span>${p.custom ? `<span class="sep"></span><span class="by">${esc(p.author || 'игрок')}</span>` : ''}</p>
   </a>`;
 }
 

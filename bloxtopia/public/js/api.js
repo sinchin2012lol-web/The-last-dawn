@@ -45,5 +45,10 @@ export const api = {
   friendRequest: (name) => req('/api/friends/request', { method: 'POST', body: { name } }),
   friendAccept: (name) => req('/api/friends/accept', { method: 'POST', body: { name } }),
   friendDecline: (name) => req('/api/friends/decline', { method: 'POST', body: { name } }),
-  friendRemove: (name) => req('/api/friends/remove', { method: 'POST', body: { name } })
+  friendRemove: (name) => req('/api/friends/remove', { method: 'POST', body: { name } }),
+  myPlaces: () => req('/api/my-places'),
+  studioGet: (id) => req(`/api/studio/places/${encodeURIComponent(id)}`),
+  studioCreate: (data) => req('/api/studio/places', { method: 'POST', body: data }),
+  studioUpdate: (id, data) => req(`/api/studio/places/${encodeURIComponent(id)}`, { method: 'PUT', body: data }),
+  studioDelete: (id) => req(`/api/studio/places/${encodeURIComponent(id)}`, { method: 'DELETE' })
 };

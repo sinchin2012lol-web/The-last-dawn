@@ -1,4 +1,4 @@
-import { esc, fmtNum, gameCard, icons } from '../ui.js';
+import { esc, fmtNum, gameCard, icons, playersLabel } from '../ui.js';
 
 export async function render({ app, query }) {
   const data = await app.getPlaces();
@@ -12,7 +12,7 @@ export async function render({ app, query }) {
       <div class="page-head">
         <div>
           <h1>Обзор</h1>
-          <p>Все миры BLOXTOPIA · <span class="live-dot" style="display:inline-block;vertical-align:middle;margin:0 4px"></span>${fmtNum(data.totalOnline)} игроков онлайн</p>
+          <p>Все миры BLOXTOPIA · <span class="live-dot" style="display:inline-block;vertical-align:middle;margin:0 4px"></span>${playersLabel(data.totalOnline)} сейчас в игре${data.customCount ? ` · ${fmtNum(data.customCount)} миров от игроков` : ''}</p>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <div class="search" style="max-width:250px;flex:none">

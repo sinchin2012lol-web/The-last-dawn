@@ -185,14 +185,14 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (p === '/api/health') {
-    return sendJson(res, 200, { ok: true, uptime: Math.round(process.uptime()) });
+    return sendJson(res, 200, { ok: true, online: hub.totalOnline(), uptime: Math.round(process.uptime()) });
   }
 
   if (p.startsWith('/api/')) {
     const token = cookieValue(req, 'blox_session');
     const user = store.userByToken(token);
     let body = null;
-    if (req.method === 'POST') {
+    if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
       try {
         body = await readBody(req);
       } catch {
@@ -216,6 +216,12 @@ const server = http.createServer(async (req, res) => {
 
   if (p === '/vendor/three.module.js') {
     return serveFile(res, path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.js'), 'public, max-age=86400');
+  }
+
+  if (p.startsWith('/vendor/')) {
+    const file = safeJoin(path.join(ROOT, 'public'), p.slice(1));
+    if (!file) return send(res, 403, 'Нет доступа');
+    return serveFile(res, file, 'public, max-age=86400');
   }
 
   if (p.startsWith('/shared/')) {

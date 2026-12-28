@@ -8,6 +8,7 @@ import * as avatarPage from './pages/avatar.js';
 import * as profile from './pages/profile.js';
 import * as auth from './pages/auth.js';
 import * as play from './pages/play.js';
+import * as studio from './pages/studio.js';
 
 export const state = {
   user: null,
@@ -101,6 +102,7 @@ function shell() {
       <nav class="nav" id="main-nav">
         <a href="#/" data-nav="/">Главная</a>
         <a href="#/discover" data-nav="/discover">Обзор</a>
+        <a href="#/studio" data-nav="/studio">Студия</a>
         <a href="#/avatar" data-nav="/avatar">Аватар</a>
         <a href="#/profile" data-nav="/profile">Профиль</a>
       </nav>
@@ -115,6 +117,7 @@ function shell() {
   <nav class="mobile-nav" id="mobile-nav">
     <a href="#/" data-nav="/"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/></svg><span>Главная</span></a>
     <a href="#/discover" data-nav="/discover"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Обзор</span></a>
+    <a href="#/studio" data-nav="/studio"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V9l8-5 8 5v11"/><path d="M4 14h16"/></svg><span>Студия</span></a>
     <a href="#/avatar" data-nav="/avatar"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.3 3.1-5.4 7-5.4s7 2.1 7 5.4"/></svg><span>Аватар</span></a>
     <a href="#/profile" data-nav="/profile"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Профиль</span></a>
   </nav>
@@ -141,6 +144,7 @@ function updateTopActions() {
         <button class="avatar-btn" id="user-menu-btn">${avatarBadge(state.user.avatar)}<span>${esc(state.user.name)}</span></button>
         <div class="menu" id="user-menu">
           <a href="#/profile">Профиль</a>
+          <a href="#/studio">BLOXTOPIA Studio</a>
           <a href="#/avatar">Редактор аватара</a>
           <a href="#/discover">Все игры</a>
           <div class="sep"></div>
@@ -217,6 +221,7 @@ async function route() {
     if (segments.length === 0) page = home;
     else if (segments[0] === 'discover') page = discover;
     else if (segments[0] === 'games' && segments[1]) page = game;
+    else if (segments[0] === 'studio') page = studio;
     else if (segments[0] === 'avatar') page = avatarPage;
     else if (segments[0] === 'profile') page = profile;
     else if (segments[0] === 'login') page = auth;
@@ -239,8 +244,7 @@ async function route() {
     view.innerHTML = result.html;
     document.title = (result.title ? result.title + ' · ' : '') + 'BLOXTOPIA';
     if (result.fullscreen) document.body.classList.add('playing');
-    result.mount?.(view, ctx);
-    cleanup = result.cleanup || null;
+    cleanup = result.mount?.(view, ctx) || result.cleanup || null;
   } catch (err) {
     console.error(err);
     view.innerHTML = `<div class="container page"><div class="empty"><h2 style="margin:0 0 8px">Что-то сломалось</h2><p>${esc(err.message || 'Неизвестная ошибка')}</p><a class="btn dark" href="#/">На главную</a></div></div>`;
