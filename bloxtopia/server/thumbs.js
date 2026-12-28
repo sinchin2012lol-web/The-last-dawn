@@ -1,7 +1,8 @@
 // Изометрические превью мест: SVG генерируется прямо из геометрии уровня,
 // поэтому каждая карточка в каталоге — настоящая миниатюра мира.
-import { PLACE_BY_ID, THEMES } from '../shared/places.js';
-import { generateLevel, mulberry32 } from '../shared/level.js';
+import { THEMES } from '../shared/places.js';
+import { levelFromPlace, mulberry32 } from '../shared/level.js';
+import * as store from './store.js';
 
 const COS = Math.cos(Math.PI / 6);
 const SIN = 0.5;
@@ -23,12 +24,12 @@ const cache = new Map();
 export function thumbnail(placeId, width = 960, height = 540) {
   const W = Math.max(320, Math.min(2400, Math.round(width)));
   const H = Math.max(200, Math.min(1400, Math.round(height)));
-  const key = `${placeId}:${W}x${H}`;
-  if (cache.has(key)) return cache.get(key);
-  const place = PLACE_BY_ID[placeId];
+  const place = store.getPlace(placeId);
   if (!place) return null;
-  const level = generateLevel(placeId);
-  const theme = THEMES[place.theme];
+  const key = `${placeId}:${place.updatedAt || 0}:${W}x${H}`;
+  if (cache.has(key)) return cache.get(key);
+  const level = levelFromPlace(place);
+  const theme = THEMES[place.theme] || THEMES.sky;
 
   const boxes = [];
   for (const p of level.platforms) {
@@ -104,7 +105,11 @@ export function thumbnail(placeId, width = 960, height = 540) {
     extras += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${coinR.toFixed(1)}" fill="${theme.coin}" stroke="rgba(120,80,0,0.35)" stroke-width="0.8"/>`;
   }
   const [fx, fy] = map(proj(level.finish.x, level.finish.y + 7, level.finish.z));
-  extras += `<g><line x1="${fx}" y1="${fy}" x2="${fx}" y2="${fy - Math.max(16, 26 * scale)}" stroke="#ffffff" stroke-width="3"/><path d="M${fx} ${fy - Math.max(16, 26 * scale)} l${Math.max(12, 16 * scale)} ${Math.max(4, 5 * scale)} l-${Math.max(12, 16 * scale)} ${Math.max(4, 5 * scale)} z" fill="${theme.finish}"/></g>`;
+  // Флажок финиша: держим древко и полотнище внутри кадра, чтобы не было обрезанных белых полос
+  const poleH = Math.max(8, Math.min(Math.max(14, 22 * scale), fy - 24));
+  const flagW = Math.max(10, Math.min(Math.max(10, 15 * scale), W - fx - 8));
+  const flagH = Math.max(4, Math.min(Math.max(4, 5 * scale), 12));
+  extras += `<g><line x1="${fx}" y1="${fy}" x2="${fx}" y2="${fy - poleH}" stroke="#8894a3" stroke-width="2" stroke-linecap="round"/><path d="M${fx} ${fy - poleH} l${flagW} ${flagH} l-${flagW} ${flagH} z" fill="${theme.finish}"/></g>`;
 
   // Облака на фоне
   const rng = mulberry32(place.seed + 7);

@@ -1,6 +1,7 @@
 // Генератор уровней. Один и тот же код работает на сервере и в браузере,
 // поэтому мир у всех игроков и у сервера абсолютно одинаковый.
 import { PLACE_BY_ID, THEMES } from './places.js';
+import { buildStudioLevel } from './studio.js';
 
 export function mulberry32(a) {
   return function () {
@@ -274,4 +275,32 @@ export function generateLevel(placeId) {
 // Приблизительная высота стартовой площадки — нужна серверу для проверки координат.
 export function levelCoins(placeId) {
   return generateLevel(placeId).coins;
+}
+
+// ---------- Пользовательские миры из BLOXTOPIA Studio ----------
+const customCache = new Map();
+
+/** Уровень для любого места: готового или собранного игроком в Студии. */
+export function levelFromPlace(place) {
+  if (!place) return null;
+  if (Array.isArray(place.blocks)) {
+    const key = `${place.id}:${place.updatedAt || 0}`;
+    if (customCache.has(key)) return customCache.get(key);
+    const theme = THEMES[place.theme] || THEMES.sky;
+    const level = {
+      id: place.id,
+      title: place.title,
+      theme,
+      themeKey: place.theme,
+      difficulty: place.difficulty,
+      genre: place.genre,
+      desc: place.desc,
+      creator: place.authorName || place.creator || 'Игрок BLOXTOPIA',
+      custom: true,
+      ...buildStudioLevel(place)
+    };
+    customCache.set(key, level);
+    return level;
+  }
+  return generateLevel(place.id);
 }

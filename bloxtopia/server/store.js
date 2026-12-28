@@ -1,6 +1,7 @@
 // Простое надёжное хранилище на JSON-файле: пользователи, сессии, статистика.
 import fs from 'node:fs';
-import { demoBest } from './seed.js';
+import { PLACES, PLACE_BY_ID } from '../shared/places.js';
+import { normalizePlaceData } from '../shared/studio.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { dataDir } from './runtime.js';
@@ -9,15 +10,34 @@ import { dataDir } from './runtime.js';
 const DATA_DIR = dataDir();
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-const emptyDb = { users: [], sessions: [], friendships: [], friendRequests: [], createdAt: new Date().toISOString() };
+const emptyDb = { users: [], sessions: [], friendships: [], friendRequests: [], places: [], placeVisits: {}, createdAt: new Date().toISOString() };
 
 let db = structuredClone(emptyDb);
 let saveTimer = null;
 let dirty = false;
 
-export const HATS = ['none', 'cap', 'tophat', 'crown', 'headphones', 'horns', 'halo'];
-export const FACES = ['smile', 'grin', 'cool', 'wink', 'robot', 'angry'];
-export const SKIN_TONES = ['#f5cd30', '#f6c89a', '#e8b07a', '#c98b57', '#a1663a', '#6f4526', '#d9d9d9', '#9dd9a5'];
+export const HATS = [
+  'none', 'cap', 'tophat', 'crown', 'headphones', 'horns', 'halo',
+  'beanie', 'wizard', 'bucket', 'propeller', 'bunny', 'antenna', 'viking', 'pirate'
+];
+export const FACES = [
+  'smile', 'grin', 'cool', 'wink', 'robot', 'angry',
+  'surprised', 'tongue', 'sleepy', 'love', 'cat', 'skull', 'ninja'
+];
+export const SKIN_TONES = [
+  '#f5cd30', '#ffd9a0', '#f6c89a', '#e8b07a', '#c98b57', '#a1663a',
+  '#6f4526', '#4a2f1c', '#d9d9d9', '#9dd9a5', '#8fd4c1', '#c9a7ff'
+];
+export const SHIRT_COLORS = [
+  '#0f9bd7', '#e2231a', '#3fa34d', '#8e44ad', '#f39c12', '#1f2a44',
+  '#ffffff', '#ff6fa5', '#00b8a9', '#ff8a5c', '#2d3436', '#6c5ce7',
+  '#22d3ee', '#fde047', '#84cc16', '#fb7185'
+];
+export const PANTS_COLORS = [
+  '#2f3b52', '#1f2a44', '#4a4a4a', '#6b3fa0', '#2f7d4f', '#8b4513',
+  '#ffffff', '#0f9bd7', '#e2231a', '#3d3d3d', '#c98b57', '#00b8a9',
+  '#f39c12', '#5b21b6'
+];
 
 export function load() {
   try {
@@ -122,10 +142,10 @@ export function randomAvatar() {
   const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
   return {
     skin: rand(SKIN_TONES),
-    shirt: rand(['#0f9bd7', '#e2231a', '#3fa34d', '#8e44ad', '#f39c12', '#1f2a44', '#ffffff', '#ff6fa5']),
-    pants: rand(['#2f3b52', '#1f2a44', '#4a4a4a', '#6b3fa0', '#2f7d4f', '#8b4513', '#ffffff']),
+    shirt: rand(SHIRT_COLORS),
+    pants: rand(PANTS_COLORS),
     hat: 'none',
-    face: rand(['smile', 'grin', 'cool', 'wink'])
+    face: rand(FACES)
   };
 }
 
@@ -192,10 +212,11 @@ export function leaderboard() {
 }
 
 export function bestTimes(placeId) {
-  const real = db.users
+  return db.users
     .filter((u) => u.stats?.best?.[placeId])
-    .map((u) => ({ name: u.name, ms: u.stats.best[placeId] }));
-  return [...real, ...demoBest(placeId)].sort((a, b) => a.ms - b.ms).slice(0, 5);
+    .map((u) => ({ name: u.name, ms: u.stats.best[placeId] }))
+    .sort((a, b) => a.ms - b.ms)
+    .slice(0, 5);
 }
 
 // ---------- друзья ----------
@@ -305,4 +326,83 @@ export function removeFriend(user, name) {
 
 export function getUserCount() {
   return db.users.length;
+}
+
+// ---------- миры игроков (BLOXTOPIA Studio) ----------
+
+export function getCustomPlace(id) {
+  return db.places.find((p) => p.id === id) || null;
+}
+
+/** Готовое место или мир игрока. */
+export function getPlace(id) {
+  return PLACE_BY_ID[id] || getCustomPlace(id) || null;
+}
+
+/** Все миры: сначала готовые, потом миры игроков (свежие сверху). */
+export function allPlaces() {
+  return [...PLACES, ...db.places.slice().sort((a, b) => b.updatedAt - a.updatedAt)];
+}
+
+export function placesByAuthor(userId) {
+  return db.places.filter((p) => p.authorId === userId).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+function placeId() {
+  let id;
+  do {
+    id = 'u-' + crypto.randomBytes(4).toString('hex');
+  } while (getCustomPlace(id));
+  return id;
+}
+
+export function createCustomPlace(user, data) {
+  if (!user) throw new Error('Войди в аккаунт, чтобы публиковать миры');
+  const clean = normalizePlaceData(data);
+  if (placesByAuthor(user.id).length >= 20) throw new Error('Можно опубликовать не больше 20 миров');
+  if (db.places.length >= 500) throw new Error('На сервере уже слишком много миров');
+  const place = {
+    id: placeId(),
+    authorId: user.id,
+    authorName: user.name,
+    title: clean.title,
+    desc: clean.desc,
+    genre: clean.genre,
+    difficulty: clean.difficulty,
+    theme: clean.theme,
+    blocks: clean.blocks,
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  db.places.push(place);
+  save();
+  return place;
+}
+
+export function updateCustomPlace(user, id, data) {
+  const place = getCustomPlace(id);
+  if (!place) throw new Error('Мир не найден');
+  if (!user || place.authorId !== user.id) throw new Error('Это не твой мир');
+  const clean = normalizePlaceData(data);
+  Object.assign(place, clean, { updatedAt: Date.now() });
+  save();
+  return place;
+}
+
+export function deleteCustomPlace(user, id) {
+  const place = getCustomPlace(id);
+  if (!place) throw new Error('Мир не найден');
+  if (!user || place.authorId !== user.id) throw new Error('Это не твой мир');
+  db.places = db.places.filter((p) => p.id !== id);
+  save();
+  return { ok: true };
+}
+
+export function bumpPlaceVisits(id) {
+  db.placeVisits[id] = (db.placeVisits[id] || 0) + 1;
+  save();
+}
+
+export function visitsFor(id) {
+  return db.placeVisits[id] || 0;
 }

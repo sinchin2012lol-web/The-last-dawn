@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { esc, fmtNum, fmtMs, toast, icons } from '../ui.js';
+import { esc, fmtNum, fmtMs, toast, icons, playersLabel } from '../ui.js';
 import { Game } from '../play/engine.js';
 
 const TIPS = [
@@ -141,7 +141,7 @@ export async function render({ app, state, id }) {
 
       const setPlayersCount = () => {
         hudPlayers.textContent = players.size;
-        if (hudRoom && me) hudRoom.textContent = `${hudRoom.dataset.room || ''} · ${players.size} игроков`;
+        if (hudRoom && me) hudRoom.textContent = `${hudRoom.dataset.room || ''} · ${playersLabel(players.size)}`;
       };
 
       function renderPlayers() {
@@ -226,7 +226,7 @@ export async function render({ app, state, id }) {
           players.clear();
           for (const p of msg.room.players) players.set(p.id, p);
           hudRoom.dataset.room = msg.room.name;
-          hudRoom.textContent = `${msg.room.name} · ${players.size} игроков`;
+          hudRoom.textContent = `${msg.room.name} · ${playersLabel(players.size)}`;
           hudCoins.textContent = me.coins || 0;
           hudStage.textContent = `${me.stage || 0}/${totalCheckpoints}`;
 

@@ -68,6 +68,97 @@ export function drawFace(ctx, face = 'smile', size = 256) {
     ctx.beginPath();
     ctx.arc(128, 208, 42, 1.15 * Math.PI, 1.85 * Math.PI);
     ctx.stroke();
+  } else if (face === 'surprised') {
+    eye(86, 106, 24, 29);
+    eye(178, 106, 24, 29);
+    ctx.beginPath();
+    ctx.ellipse(128, 172, 20, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (face === 'tongue') {
+    eye(86, 108);
+    eye(178, 108);
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(128, 146, 40, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+    ctx.fillStyle = '#ff5d8f';
+    ctx.beginPath();
+    ctx.ellipse(140, 190, 20, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#101216';
+  } else if (face === 'sleepy') {
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(62, 108);
+    ctx.lineTo(108, 108);
+    ctx.moveTo(150, 108);
+    ctx.lineTo(196, 108);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(128, 158, 22, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  } else if (face === 'love') {
+    const heart = (x, y) => {
+      ctx.beginPath();
+      ctx.moveTo(x, y + 10);
+      ctx.bezierCurveTo(x - 26, y - 8, x - 20, y - 30, x, y - 14);
+      ctx.bezierCurveTo(x + 20, y - 30, x + 26, y - 8, x, y + 10);
+      ctx.fill();
+    };
+    heart(86, 112);
+    heart(178, 112);
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(128, 150, 36, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  } else if (face === 'cat') {
+    eye(86, 106, 20, 24);
+    eye(178, 106, 20, 24);
+    ctx.beginPath();
+    ctx.moveTo(128, 150);
+    ctx.lineTo(112, 136);
+    ctx.lineTo(144, 136);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      ctx.moveTo(60, 150 + i * 14);
+      ctx.lineTo(96, 156 + i * 10);
+      ctx.moveTo(196, 150 + i * 14);
+      ctx.lineTo(160, 156 + i * 10);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(128, 182, 26, 0.2 * Math.PI, 0.8 * Math.PI);
+    ctx.stroke();
+  } else if (face === 'skull') {
+    ctx.fillRect(58, 78, 140, 108);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(84, 128, 20, 24, 0, 0, Math.PI * 2);
+    ctx.ellipse(172, 128, 20, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(128, 146);
+    ctx.lineTo(142, 168);
+    ctx.lineTo(114, 168);
+    ctx.closePath();
+    ctx.fill();
+    for (let i = 0; i < 5; i++) ctx.fillRect(88 + i * 18, 186, 7, 22);
+    ctx.fillStyle = '#101216';
+  } else if (face === 'ninja') {
+    ctx.fillRect(0, 92, 256, 46);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(88, 114, 19, 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(168, 114, 19, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#101216';
+    ctx.beginPath();
+    ctx.ellipse(92, 114, 8, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(164, 114, 8, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
   } else if (face === 'grin') {
     eye(86, 108);
     eye(178, 108);
@@ -170,6 +261,104 @@ function makeHat(kind) {
     halo.rotation.x = Math.PI / 2;
     halo.position.y = 0.5;
     g.add(halo);
+  } else if (kind === 'beanie') {
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std('#2f7fd8'));
+    dome.scale.y = 0.9;
+    dome.position.y = 0.02;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.075, 12, 24), std('#1f5fa8'));
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.04;
+    const pompom = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), std('#ffffff'));
+    pompom.position.y = 0.44;
+    g.add(dome, band, pompom);
+  } else if (kind === 'wizard') {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.07, 24), std('#4b2d8f'));
+    brim.position.y = 0.03;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.92, 22), std('#6c5ce7'));
+    cone.position.y = 0.5;
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), std('#ffe066', { emissive: '#ffcc33', emissiveIntensity: 0.7 }));
+    tip.position.y = 0.98;
+    const starMat = std('#ffe066', { emissive: '#ffd84d', emissiveIntensity: 0.5 });
+    for (let i = 0; i < 5; i++) {
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), starMat);
+      const a = (i / 5) * Math.PI * 2;
+      star.position.set(Math.cos(a) * 0.22, 0.3 + i * 0.1, Math.sin(a) * 0.22);
+      g.add(star);
+    }
+    g.add(brim, cone, tip);
+  } else if (kind === 'bucket') {
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.42, 0.3, 22), std('#f2c14e'));
+    crown.position.y = 0.17;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.06, 26), std('#e0a92f'));
+    brim.position.y = 0.02;
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 8, 22, Math.PI), std('#ffffff'));
+    strap.rotation.x = Math.PI / 2;
+    strap.rotation.z = Math.PI;
+    strap.position.y = 0.06;
+    g.add(crown, brim, strap);
+  } else if (kind === 'propeller') {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std('#e2231a'));
+    cap.scale.y = 0.85;
+    cap.position.y = 0.02;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 8), std('#8a909c'));
+    stem.position.y = 0.34;
+    const bladeMat = std('#4fa8f0');
+    const blade1 = box(0.72, 0.045, 0.12, bladeMat);
+    blade1.position.y = 0.44;
+    const blade2 = box(0.12, 0.045, 0.72, bladeMat);
+    blade2.position.y = 0.44;
+    g.add(cap, stem, blade1, blade2);
+  } else if (kind === 'bunny') {
+    const earMat = std('#ffffff');
+    const innerMat = std('#ffb3c9');
+    for (const x of [-0.18, 0.18]) {
+      const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.34, 6, 12), earMat);
+      ear.position.set(x, 0.34, -0.02);
+      ear.rotation.z = x > 0 ? -0.18 : 0.18;
+      const inner = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.26, 6, 10), innerMat);
+      inner.position.set(x, 0.34, 0.02);
+      inner.rotation.z = ear.rotation.z;
+      g.add(ear, inner);
+    }
+  } else if (kind === 'antenna') {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.56, 8), std('#c8d3e2'));
+    stem.position.y = 0.3;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 12), std('#4fd1ff', { emissive: '#22d3ee', emissiveIntensity: 1.1 }));
+    ball.position.y = 0.6;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.06, 12), std('#8a909c'));
+    base.position.y = 0.03;
+    g.add(stem, ball, base);
+  } else if (kind === 'viking') {
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.44, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std('#9aa7b8', { metalness: 0.65, roughness: 0.35 }));
+    dome.scale.y = 0.85;
+    dome.position.y = 0.02;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.05, 8, 24), std('#71808f', { metalness: 0.6, roughness: 0.4 }));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.03;
+    const nose = box(0.09, 0.34, 0.08, std('#71808f', { metalness: 0.6, roughness: 0.4 }));
+    nose.position.set(0, 0.12, 0.36);
+    const hornMat = std('#f2e8d5');
+    for (const x of [-0.4, 0.4]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.44, 10), hornMat);
+      horn.position.set(x, 0.16, 0);
+      horn.rotation.z = x > 0 ? -0.9 : 0.9;
+      g.add(horn);
+    }
+    g.add(dome, rim, nose);
+  } else if (kind === 'pirate') {
+    const bandana = new THREE.Mesh(new THREE.SphereGeometry(0.41, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std('#c0392b'));
+    bandana.scale.y = 0.72;
+    bandana.position.y = 0.04;
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), std('#a03024'));
+    knot.position.set(0.36, 0.16, -0.2);
+    const tailMat = std('#a03024');
+    for (const [i, r] of [[0, 0.4], [1, -0.2]]) {
+      const tail = box(0.09, 0.3, 0.06, tailMat);
+      tail.position.set(0.44, 0.02, -0.22);
+      tail.rotation.z = r;
+      g.add(tail);
+    }
+    g.add(bandana, knot);
   }
   return g;
 }

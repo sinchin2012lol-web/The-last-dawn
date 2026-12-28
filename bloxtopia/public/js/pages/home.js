@@ -1,4 +1,4 @@
-import { esc, fmtNum, gameCard, section, icons } from '../ui.js';
+import { esc, fmtNum, gameCard, section, icons, playersLabel } from '../ui.js';
 
 export async function render({ app, state }) {
   const data = await app.getPlaces();
@@ -14,7 +14,7 @@ export async function render({ app, state }) {
       <a class="hero-cover" href="#/games/${esc(featured.id)}" aria-label="${esc(featured.title)}"></a>
       <div class="hero-content">
         <div>
-          <div class="hero-badge"><span class="live-dot"></span>${fmtNum(featured.online)} играют прямо сейчас</div>
+          <div class="hero-badge"><span class="live-dot"></span>${featured.online > 0 ? `${playersLabel(featured.online)} прямо сейчас` : 'Никого онлайн — заходи первым'}</div>
           <h1>${esc(featured.title)}</h1>
           <p>${esc(featured.tagline)}. ${esc(featured.desc.split('.')[0])}.</p>
         </div>
@@ -33,9 +33,24 @@ export async function render({ app, state }) {
       <div class="divider"></div>
       <div class="stat-row"><span>Миров</span><b>${places.length}</b></div>
       <div class="stat-row"><span>Максимум на сервере</span><b>12</b></div>
-      <div class="hint">Заходи на любой сервер, прыгай по блокам и собирай монеты. С аккаунтом прогресс и аватар сохраняются навсегда.</div>
+      <div class="hint">Настоящие игроки: число обновляется каждые пару секунд. Заходи на любой сервер, прыгай по блокам и собирай монеты.</div>
       ${state.user ? `<a class="btn dark" href="#/discover">Выбрать игру</a>` : `<a class="btn dark" href="#/signup">Создать аккаунт</a>`}
     </aside>
+  </section>`;
+
+  const studioPromo = `
+  <section class="section">
+    <div class="studio-cta">
+      <div>
+        <div class="studio-kicker">Новое</div>
+        <h2>BLOXTOPIA Studio — собери свой мир</h2>
+        <p>Ставь плиты, батуты, лаву и монеты на сетку, настраивай тему и публикуй. Твой мир появится в каталоге, и в него смогут зайти другие игроки.</p>
+        <a class="btn dark" href="#/studio">Открыть Студию</a>
+      </div>
+      <div class="studio-cta-blocks" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
   </section>`;
 
   const features = `
@@ -68,6 +83,7 @@ export async function render({ app, state }) {
         ${section('Все миры', '#/discover', 'Открыть каталог')}
         <div class="grid">${places.map(gameCard).join('')}</div>
       </section>
+      ${studioPromo}
       ${features}
     </div>`
   };

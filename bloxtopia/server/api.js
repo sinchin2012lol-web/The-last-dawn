@@ -1,7 +1,6 @@
 // HTTP API: аккаунты, профиль, аватар, каталог мест, лидерборды.
 import * as store from './store.js';
-import { PLACES, PLACE_BY_ID } from '../shared/places.js';
-import { generateLevel } from '../shared/level.js';
+import { levelFromPlace } from '../shared/level.js';
 import { thumbnail } from './thumbs.js';
 
 const attempts = new Map();
@@ -25,21 +24,34 @@ function clearCookie(res) {
 }
 
 function placeSummary(place, hub) {
-  const level = generateLevel(place.id);
+  const level = levelFromPlace(place);
+  const custom = Array.isArray(place.blocks);
+  const live = hub.onlineCount(place.id);
   return {
     id: place.id,
     title: place.title,
     genre: place.genre,
     difficulty: place.difficulty,
-    tagline: place.tagline,
-    desc: place.desc,
-    creator: place.creator,
+    tagline: custom ? (place.desc || 'Мир, собранный игроком').split('.')[0] : place.tagline,
+    desc: place.desc || '',
+    creator: custom ? place.authorName : place.creator,
+    author: custom ? place.authorName : place.creator,
+    authorId: place.authorId || null,
+    custom,
     theme: place.theme,
-    basePlayers: place.basePlayers,
-    online: place.basePlayers + hub.onlineCount(place.id),
-    live: hub.onlineCount(place.id),
+    // Настоящее число игроков: сколько людей прямо сейчас в комнатах этого мира.
+    online: live,
+    live,
+    visits: store.visitsFor(place.id),
     thumb: `/api/thumb/${place.id}.svg`,
-    stats: level.stats
+    stats: level?.stats || { platforms: 0, coins: 0, checkpoints: 0, height: 0 }
+  };
+}
+
+function myPlace(place) {
+  return {
+    ...placeSummary(place, { onlineCount: () => 0 }),
+    blocks: place.blocks
   };
 }
 
@@ -52,12 +64,14 @@ export async function handleApi(req, res, url, body, user, token, hub) {
   }
 
   if (req.method === 'GET' && p === '/api/places') {
+    const places = store.allPlaces();
     return {
       status: 200,
       json: {
-        places: PLACES.map((place) => placeSummary(place, hub)),
-        totalOnline: PLACES.reduce((s, pl) => s + pl.basePlayers, 0) + hub.totalOnline(),
-        accounts: store.getUserCount()
+        places: places.map((place) => placeSummary(place, hub)),
+        totalOnline: hub.totalOnline(),
+        accounts: store.getUserCount(),
+        customCount: places.filter((x) => Array.isArray(x.blocks)).length
       }
     };
   }
@@ -118,7 +132,7 @@ export async function handleApi(req, res, url, body, user, token, hub) {
         ...u,
         online: Boolean(where),
         placeId: where?.placeId || null,
-        placeTitle: where ? PLACE_BY_ID[where.placeId]?.title || null : null
+        placeTitle: where ? store.getPlace(where.placeId)?.title || null : null
       };
     };
 
@@ -155,6 +169,52 @@ export async function handleApi(req, res, url, body, user, token, hub) {
     return { status: 404, json: { error: 'Неизвестный запрос API' } };
   }
 
+  // ---------- BLOXTOPIA Studio: миры игроков ----------
+  if (p === '/api/my-places' && req.method === 'GET') {
+    if (!user) return { status: 401, json: { error: 'Войди в аккаунт, чтобы создавать миры' } };
+    return { status: 200, json: { places: store.placesByAuthor(user.id).map(myPlace) } };
+  }
+
+  if (p === '/api/studio/places' && req.method === 'POST') {
+    if (!user) return { status: 401, json: { error: 'Войди в аккаунт, чтобы публиковать миры' } };
+    if (limiting(ip, 'studio', 30, 60_000)) return { status: 429, json: { error: 'Слишком часто. Подожди минуту.' } };
+    try {
+      const place = store.createCustomPlace(user, body);
+      return { status: 200, json: { place: myPlace(place) } };
+    } catch (err) {
+      return { status: 400, json: { error: err.message } };
+    }
+  }
+
+  const studioMatch = p.match(/^\/api\/studio\/places\/([\w-]+)$/);
+  if (studioMatch) {
+    if (!user) return { status: 401, json: { error: 'Войди в аккаунт' } };
+    const id = studioMatch[1];
+    if (req.method === 'GET') {
+      const place = store.getCustomPlace(id);
+      if (!place) return { status: 404, json: { error: 'Мир не найден' } };
+      if (place.authorId !== user.id) return { status: 403, json: { error: 'Это не твой мир' } };
+      return { status: 200, json: { place: myPlace(place) } };
+    }
+    if (req.method === 'PUT') {
+      if (limiting(ip, 'studio', 60, 60_000)) return { status: 429, json: { error: 'Слишком часто. Подожди минуту.' } };
+      try {
+        const place = store.updateCustomPlace(user, id, body);
+        return { status: 200, json: { place: myPlace(place) } };
+      } catch (err) {
+        return { status: 400, json: { error: err.message } };
+      }
+    }
+    if (req.method === 'DELETE') {
+      try {
+        store.deleteCustomPlace(user, id);
+        return { status: 200, json: { ok: true } };
+      } catch (err) {
+        return { status: 400, json: { error: err.message } };
+      }
+    }
+  }
+
   if (p === '/api/avatar' && req.method === 'POST') {
     if (!user) return { status: 401, json: { error: 'Нужен аккаунт, чтобы сохранить аватар' } };
     const avatar = store.updateAvatar(user, body?.avatar);
@@ -167,9 +227,10 @@ export async function handleApi(req, res, url, body, user, token, hub) {
 
   const placeMatch = p.match(/^\/api\/places\/([\w-]+)$/);
   if (req.method === 'GET' && placeMatch) {
-    const place = PLACE_BY_ID[placeMatch[1]];
+    const place = store.getPlace(placeMatch[1]);
     if (!place) return { status: 404, json: { error: 'Место не найдено' } };
-    const level = generateLevel(place.id);
+    const level = levelFromPlace(place);
+    const all = store.allPlaces();
     return {
       status: 200,
       json: {
@@ -182,8 +243,10 @@ export async function handleApi(req, res, url, body, user, token, hub) {
         },
         rooms: hub.roomInfo(place.id),
         bestTimes: store.bestTimes(place.id),
-        related: PLACES.filter((x) => x.id !== place.id && x.genre === place.genre)
-          .concat(PLACES.filter((x) => x.id !== place.id && x.genre !== place.genre))
+        canEdit: Boolean(user && place.authorId && place.authorId === user.id),
+        related: all
+          .filter((x) => x.id !== place.id && x.genre === place.genre)
+          .concat(all.filter((x) => x.id !== place.id && x.genre !== place.genre))
           .slice(0, 4)
           .map((x) => placeSummary(x, hub))
       }
@@ -195,7 +258,7 @@ export async function handleApi(req, res, url, body, user, token, hub) {
     const u = store.findUser(decodeURIComponent(profileMatch[1]));
     if (!u) return { status: 404, json: { error: 'Игрок не найден' } };
     const best = Object.entries(u.stats?.best || {})
-      .map(([placeId, ms]) => ({ placeId, title: PLACE_BY_ID[placeId]?.title || placeId, ms }))
+      .map(([placeId, ms]) => ({ placeId, title: store.getPlace(placeId)?.title || placeId, ms }))
       .sort((a, b) => a.ms - b.ms);
     const where = hub.onlineUsers().get(u.id);
     return {
@@ -206,7 +269,7 @@ export async function handleApi(req, res, url, body, user, token, hub) {
           best,
           friends: store.friendList(u).length,
           friend: store.friendState(user, u),
-          online: where ? { placeId: where.placeId, placeTitle: PLACE_BY_ID[where.placeId]?.title || null } : null
+          online: where ? { placeId: where.placeId, placeTitle: store.getPlace(where.placeId)?.title || null } : null
         }
       }
     };
