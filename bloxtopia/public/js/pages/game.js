@@ -6,6 +6,43 @@ export async function render({ id }) {
   const p = data.place;
   const t = data.trajectory;
   const best = data.bestTimes || [];
+  const mode = p.mode || 'obby';
+  const modeLabel = mode === 'race' ? 'Гонки' : mode === 'fruits' ? 'Blox Fruits' : 'Обби';
+  const statLabels =
+    mode === 'race'
+      ? ['Платформы', 'Монеты', 'Ворота', 'Круги']
+      : mode === 'fruits'
+        ? ['Острова', 'Фрукты', 'Враги', 'Уровень']
+        : ['Платформы', 'Монеты', 'Чекпоинты', 'Высота'];
+  const statValues =
+    mode === 'race'
+      ? [fmtNum(t.platforms), fmtNum(t.coins), fmtNum(t.checkpoints), String(p.laps || 3)]
+      : mode === 'fruits'
+        ? [fmtNum(t.platforms), fmtNum(t.fruits || 0), fmtNum(t.enemies || 0), '20']
+        : [fmtNum(t.platforms), fmtNum(t.coins), fmtNum(t.checkpoints), `${fmtNum(t.height)} м`];
+
+  const controls =
+    mode === 'race'
+      ? `<div class="key-row"><kbd>W</kbd><span>газ</span></div>
+         <div class="key-row"><kbd>S</kbd><span>тормоз и задний ход</span></div>
+         <div class="key-row"><kbd>A</kbd><kbd>D</kbd><span>руль</span></div>
+         <div class="key-row"><kbd>Enter</kbd><span>чат</span></div>
+         <div class="key-row"><kbd>F11</kbd><span>игра на весь экран</span></div>
+         <div class="key-row"><kbd>Esc</kbd><span>выйти из игры</span></div>`
+      : mode === 'fruits'
+        ? `<div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>бег</span></div>
+           <div class="key-row"><kbd>ЛКМ</kbd><kbd>F</kbd><span>удар клинком</span></div>
+           <div class="key-row"><kbd>E</kbd><span>съесть фрукт (сила на 12 с)</span></div>
+           <div class="key-row"><kbd>Enter</kbd><span>чат</span></div>
+           <div class="key-row"><kbd>F11</kbd><span>игра на весь экран</span></div>
+           <div class="key-row"><kbd>Esc</kbd><span>выйти из игры</span></div>`
+        : `<div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>движение</span></div>
+           <div class="key-row"><kbd>Пробел</kbd><span>прыжок</span></div>
+           <div class="key-row"><kbd>Мышь</kbd><span>камера (клик — захват мыши)</span></div>
+           <div class="key-row"><kbd>Shift</kbd><span>бег</span></div>
+           <div class="key-row"><kbd>Enter</kbd><span>чат</span></div>
+           <div class="key-row"><kbd>F11</kbd><span>игра на весь экран</span></div>
+           <div class="key-row"><kbd>Esc</kbd><span>выйти из игры</span></div>`;
   const rooms = data.rooms?.length ? data.rooms : [{ name: 'Сервер 1', players: 0, max: 12 }];
 
   const bestRows = best.length
@@ -25,7 +62,7 @@ export async function render({ id }) {
         <div class="inner">
           <div>
             <h1>${esc(p.title)}</h1>
-            <div class="by">от <b>${esc(p.creator)}</b> · ${esc(p.genre)} · <span class="diff ${diffClass(p.difficulty)}" style="color:inherit;opacity:.9">${esc(p.difficulty)}</span></div>
+            <div class="by">от <b>${esc(p.creator)}</b> · ${esc(modeLabel)}${mode === 'obby' && p.genre !== modeLabel ? ` · ${esc(p.genre)}` : ''} · <span class="diff ${diffClass(p.difficulty)}" style="color:inherit;opacity:.9">${esc(p.difficulty)}</span></div>
           </div>
           <div class="hero-actions">
             <a class="btn lg light" href="#/play/${esc(p.id)}">${icons.play} Играть</a>
@@ -39,24 +76,13 @@ export async function render({ id }) {
             <h2>Об игре</h2>
             <p class="prose">${esc(p.desc)}</p>
             <div class="stat-grid">
-              <div class="stat-box"><div class="k">Платформы</div><div class="v">${fmtNum(t.platforms)}</div></div>
-              <div class="stat-box"><div class="k">Монеты</div><div class="v">${fmtNum(t.coins)}</div></div>
-              <div class="stat-box"><div class="k">Чекпоинты</div><div class="v">${fmtNum(t.checkpoints)}</div></div>
-              <div class="stat-box"><div class="k">Высота</div><div class="v">${fmtNum(t.height)} м</div></div>
+              ${statLabels.map((k, i) => `<div class="stat-box"><div class="k">${esc(k)}</div><div class="v">${statValues[i]}</div></div>`).join('')}
             </div>
           </div>
 
           <div class="panel" style="margin-top:18px">
-            <h2>Управление</h2>
-            <div class="keys">
-              <div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>движение</span></div>
-              <div class="key-row"><kbd>Пробел</kbd><span>прыжок</span></div>
-              <div class="key-row"><kbd>Мышь</kbd><span>камера (клик — захват мыши)</span></div>
-              <div class="key-row"><kbd>Shift</kbd><span>бег</span></div>
-              <div class="key-row"><kbd>Enter</kbd><span>чат</span></div>
-              <div class="key-row"><kbd>F11</kbd><span>игра на весь экран</span></div>
-              <div class="key-row"><kbd>Esc</kbd><span>выйти из игры</span></div>
-            </div>
+            <h2>Управление · ${esc(modeLabel)}</h2>
+            <div class="keys">${controls}</div>
           </div>
 
           <section class="section" style="margin-top:26px">
@@ -84,6 +110,7 @@ export async function render({ id }) {
           <div class="panel">
             <h2>Лучшее время</h2>
             <div class="best">${bestRows}</div>
+            <div style="font-size:12px;color:#8a909c;margin-top:8px">${mode === 'race' ? 'Время — за все круги.' : mode === 'fruits' ? 'В Blox Fruits таблица времени не ведётся: качай уровень и бей босса.' : 'Лучшее время прохождения мира.'}</div>
           </div>
         </aside>
       </div>

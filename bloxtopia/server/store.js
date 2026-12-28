@@ -53,10 +53,18 @@ export function load() {
   return db;
 }
 
+// Аккаунты и сессии сохраняем на диск сразу, без задержки: даже если игру
+// закрыть крестиком или выключить компьютер, логин и прогресс уже на диске.
 export function save() {
   dirty = true;
+  flush();
+}
+
+// Для частых мелочей (монеты, визиты) — с небольшой задержкой, чтобы не писать файл на каждый шаг.
+export function saveSoon(delay = 500) {
+  dirty = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(flush, 400);
+  saveTimer = setTimeout(flush, delay);
 }
 
 export function flush() {
@@ -120,7 +128,7 @@ export function checkPassword(user, password) {
 export function createSession(userId) {
   const token = crypto.randomBytes(24).toString('hex');
   db.sessions = db.sessions.filter((s) => Date.now() - s.createdAt < 1000 * 60 * 60 * 24 * 30);
-  db.sessions.push({ token, userId, createdAt: Date.now() });
+  db.sessions.push({ token, userId, createdAt: Date.now(), touchedAt: Date.now() });
   save();
   return token;
 }
@@ -131,11 +139,32 @@ export function destroySession(token) {
   if (db.sessions.length !== before) save();
 }
 
+const SESSION_TTL = 1000 * 60 * 60 * 24 * 30;
+
 export function userByToken(token) {
   if (!token) return null;
   const session = db.sessions.find((s) => s.token === token);
   if (!session) return null;
+  if (Date.now() - session.createdAt > SESSION_TTL) {
+    db.sessions = db.sessions.filter((s) => s !== session);
+    save();
+    return null;
+  }
+  // Активный игрок не разлогинивается: сессия продлевается при каждом заходе.
+  if (Date.now() - (session.touchedAt || session.createdAt) > 1000 * 60 * 60 * 12) {
+    session.touchedAt = Date.now();
+    saveSoon();
+  }
   return db.users.find((u) => u.id === session.userId) || null;
+}
+
+/** Чистит просроченные сессии при старте и раз в сутки. */
+export function pruneSessions() {
+  const before = db.sessions.length;
+  const now = Date.now();
+  db.sessions = db.sessions.filter((s) => now - s.createdAt < SESSION_TTL);
+  if (db.sessions.length !== before) save();
+  return before - db.sessions.length;
 }
 
 export function randomAvatar() {
@@ -192,7 +221,7 @@ export function addStats(user, patch) {
   s.bloxbux = Math.max(0, (s.bloxbux || 0) + (patch.bloxbux || 0));
   s.visits = (s.visits || 0) + (patch.visits || 0);
   s.finishes = (s.finishes || 0) + (patch.finishes || 0);
-  save();
+  saveSoon();
 }
 
 export function recordFinish(user, placeId, ms) {
@@ -370,6 +399,7 @@ export function createCustomPlace(user, data) {
     genre: clean.genre,
     difficulty: clean.difficulty,
     theme: clean.theme,
+    mode: clean.mode || 'obby',
     blocks: clean.blocks,
     createdAt: Date.now(),
     updatedAt: Date.now()
@@ -400,7 +430,7 @@ export function deleteCustomPlace(user, id) {
 
 export function bumpPlaceVisits(id) {
   db.placeVisits[id] = (db.placeVisits[id] || 0) + 1;
-  save();
+  saveSoon();
 }
 
 export function visitsFor(id) {

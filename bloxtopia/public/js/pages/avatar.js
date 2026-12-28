@@ -110,7 +110,7 @@ export async function render({ app, state }) {
           <div class="avatar-actions">
             <button class="btn dark lg" id="save-avatar">Сохранить аватар</button>
           </div>
-          <div class="save-note">${isGuest ? '<a href="#/signup" style="color:#0f7bd7;font-weight:700">Создай аккаунт</a>, чтобы аватар и прогресс сохранились навсегда.' : 'Аватар применяется сразу и виден другим игрокам в игре.'}</div>
+          <div class="save-note" id="save-note">${isGuest ? '<a href="#/signup" style="color:#0f7bd7;font-weight:700">Создай аккаунт</a>, чтобы аватар и прогресс сохранились навсегда.' : 'Аватар сохраняется автоматически и виден другим игрокам в игре.'}</div>
         </div>
       </div>
     </div>`,
@@ -123,10 +123,31 @@ export async function render({ app, state }) {
         root.querySelectorAll('.option').forEach((b) => b.classList.toggle('active', avatar[b.dataset.key] === b.dataset.value));
       };
 
+      // Аватар сохраняется сам: не нужно помнить про кнопку.
+      let saveTimer = null;
+      const saveNote = root.querySelector('#save-note');
+      const persist = () => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(async () => {
+          if (isGuest) {
+            saveGuest({ avatar: { ...avatar } });
+            return;
+          }
+          try {
+            await api.saveAvatar(avatar);
+            await app.refreshMe();
+            if (saveNote) saveNote.textContent = 'Сохранено автоматически';
+          } catch {
+            if (saveNote) saveNote.textContent = 'Не удалось сохранить — проверь соединение';
+          }
+        }, 700);
+      };
+
       const apply = () => {
         preview.setAvatar(avatar);
         refreshActive();
         if (isGuest) saveGuest({ avatar: { ...avatar } });
+        persist();
       };
 
       root.querySelectorAll('.swatch, .option').forEach((btn) =>
@@ -175,7 +196,10 @@ export async function render({ app, state }) {
         }
       });
 
-      return () => preview.dispose();
+      return () => {
+        clearTimeout(saveTimer);
+        preview.dispose();
+      };
     }
   };
 }

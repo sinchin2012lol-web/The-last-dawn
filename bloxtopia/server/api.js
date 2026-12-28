@@ -39,6 +39,8 @@ function placeSummary(place, hub) {
     authorId: place.authorId || null,
     custom,
     theme: place.theme,
+    mode: place.mode || 'obby',
+    laps: (place.mode === 'race' ? 3 : 0),
     // Настоящее число игроков: сколько людей прямо сейчас в комнатах этого мира.
     online: live,
     live,
@@ -107,6 +109,8 @@ export async function handleApi(req, res, url, body, user, token, hub) {
 
   if (req.method === 'GET' && p === '/api/me') {
     const fr = user ? store.friendRequestsFor(user) : { incoming: [], outgoing: [] };
+    // Продлеваем cookie активному игроку: аккаунт не «выпадает» через месяц.
+    if (user && token) setCookie(res, token);
     return {
       status: 200,
       json: {
@@ -239,7 +243,9 @@ export async function handleApi(req, res, url, body, user, token, hub) {
           platforms: level.stats.platforms,
           coins: level.stats.coins,
           checkpoints: level.stats.checkpoints,
-          height: level.stats.height
+          height: level.stats.height,
+          fruits: (level.fruits || []).length,
+          enemies: (level.enemies || []).length
         },
         rooms: hub.roomInfo(place.id),
         bestTimes: store.bestTimes(place.id),

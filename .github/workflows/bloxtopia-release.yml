@@ -6,11 +6,11 @@ on:
       tag:
         description: Тег релиза (создастся, если его нет)
         required: true
-        default: bloxtopia-v1.2.0
+        default: bloxtopia-v1.3.0
       version:
         description: Версия BLOXTOPIA (для имён файлов)
         required: true
-        default: 1.2.0
+        default: 1.3.0
       node_version:
         description: Версия Node.js для сборки .exe
         required: true

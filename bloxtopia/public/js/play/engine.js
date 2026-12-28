@@ -31,9 +31,10 @@ const lerpAngle = (a, b, t) => {
 };
 
 export class Game {
-  constructor({ canvas, level, avatar, name, spawn, onEvent }) {
+  constructor({ canvas, level, avatar, name, spawn, onEvent, mode }) {
     this.canvas = canvas;
     this.level = level;
+    this.mode = mode || level.mode || 'obby';
     this.avatar = avatar;
     this.name = name;
     this.onEvent = onEvent || (() => {});
@@ -75,8 +76,15 @@ export class Game {
     this.killY = this.minY - 24;
 
     // Разворачиваем камеру так, чтобы первая платформа была впереди
-    const first = this.level.platforms.find((p) => p.i === 1) || this.level.platforms[1];
-    if (first) {
+    const first = this.mode === 'race' ? null : this.level.platforms.find((p) => p.i === 1) || this.level.platforms[1];
+    if (this.mode === 'race') {
+      const yaw = Number.isFinite(this.level.spawnYaw) ? this.level.spawnYaw : 0;
+      this.yaw = yaw;
+      this.yawTarget = yaw;
+      this.camYaw = yaw + Math.PI;
+      this.camPitch = 0.24;
+      this.camDist = 11.5;
+    } else if (first) {
       const yaw = Math.atan2(first.x - level.spawn.x, first.z - level.spawn.z);
       this.yaw = yaw;
       this.yawTarget = yaw;
@@ -86,6 +94,8 @@ export class Game {
     this.initThree();
     this.buildWorld();
     this.buildPlayer();
+    if (this.mode === 'race') this.buildKart();
+    if (this.mode === 'fruits') this.buildFruits();
     this.bindInput();
     this.lastTime = performance.now();
     this.loop = this.loop.bind(this);
@@ -96,7 +106,7 @@ export class Game {
   initThree() {
     const theme = this.level.theme;
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(1.8, window.devicePixelRatio || 1));
+    this.renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping || THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -275,7 +285,8 @@ export class Game {
       const big = p.w * p.h * p.d > 4000;
       const mesh = new THREE.Mesh(big ? new THREE.BoxGeometry(p.w, p.h, p.d) : plateGeometry(p.w, p.h, p.d), material);
       mesh.position.set(p.x, p.y + p.h / 2, p.z);
-      mesh.castShadow = true;
+      // Огромные плиты (трасса, острова) тени не отбрасывают — так сцена заметно легче.
+      mesh.castShadow = p.w * p.d < 200;
       mesh.receiveShadow = true;
       this.worldGroup.add(mesh);
       this.solidMeshes.push(mesh);
@@ -337,7 +348,13 @@ export class Game {
       this.worldGroup.add(inst);
     }
 
-    // Финиш: кольцо и колонна света
+    // Финиш: кольцо и колонна света (в Blox Fruits финиша нет)
+    if (this.mode !== 'fruits') this.buildFinish();
+    this.buildProps(mat);
+  }
+
+  buildFinish() {
+    const theme = this.level.theme;
     const f = this.level.finish;
     const finishBeam = new THREE.Mesh(
       new THREE.CylinderGeometry(1.05, 1.05, 9.5, 20, 1, true),
@@ -356,6 +373,10 @@ export class Game {
     const label = textSprite('ФИНИШ', '#4a3200', theme.finish);
     label.position.set(f.x, f.y + 4.4, f.z);
     this.worldGroup.add(label);
+  }
+
+  buildProps(mat) {
+    const theme = this.level.theme;
 
     // Декор: облака, кубы, колонны, блочные постройки
     for (const pr of this.level.props) {
@@ -382,6 +403,41 @@ export class Game {
         this.worldGroup.add(mesh);
         this.solidMeshes.push(mesh);
         this.boxes.push({ x1: pr.x - pr.w / 2, x2: pr.x + pr.w / 2, y1: pr.y, y2: pr.y + pr.h, z1: pr.z - pr.d / 2, z2: pr.z + pr.d / 2, kind: 'solid' });
+      } else if (pr.type === 'beam' && pr.w) {
+        const bar = new THREE.Mesh(
+          new THREE.BoxGeometry(pr.w || 12, 0.7, 0.7),
+          mat(pr.color || '#ffe066', { emissive: new THREE.Color(pr.color || '#ffe066'), emissiveIntensity: 0.3 })
+        );
+        bar.position.set(pr.x, pr.y, pr.z);
+        bar.castShadow = true;
+        this.worldGroup.add(bar);
+      } else if (pr.type === 'palm') {
+        const palm = new THREE.Group();
+        const h = pr.h || 5;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, h, 8), mat('#8a5a2b'));
+        trunk.position.y = h / 2;
+        palm.add(trunk);
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2;
+          const leaf = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 0.9), mat('#3fa34d'));
+          leaf.position.set(Math.cos(a) * 1.4, h + 0.2, Math.sin(a) * 1.4);
+          leaf.rotation.y = -a;
+          leaf.rotation.z = -0.22;
+          palm.add(leaf);
+        }
+        palm.position.set(pr.x, pr.y, pr.z);
+        palm.traverse((o) => {
+          if (o.isMesh) o.castShadow = true;
+        });
+        this.worldGroup.add(palm);
+      } else if (pr.type === 'water') {
+        const water = new THREE.Mesh(
+          new THREE.PlaneGeometry(1400, 1400),
+          new THREE.MeshStandardMaterial({ color: '#2f8fe0', roughness: 0.25, metalness: 0.15, transparent: true, opacity: 0.9 })
+        );
+        water.rotation.x = -Math.PI / 2;
+        water.position.set(0, pr.y ?? -2.4, 0);
+        this.worldGroup.add(water);
       } else if (pr.type === 'cloudFloor') {
         const floor = new THREE.Mesh(
           new THREE.PlaneGeometry(1600, 1600),
@@ -452,6 +508,7 @@ export class Game {
       if (code === 'Space') {
         this.jumpQueued = true;
       }
+      if (code === 'KeyF' || code === 'KeyJ') this.attack();
     };
     this.onKeyUp = (e) => this.keys.delete(e.code);
     window.addEventListener('keydown', this.onKeyDown);
@@ -462,6 +519,8 @@ export class Game {
       if (e.target !== this.canvas) return;
       this.dragging = true;
       this.lastPointer = { x: e.clientX, y: e.clientY };
+      // В Blox Fruits клик по миру — это удар клинком.
+      if (this.mode === 'fruits' && e.button === 0) this.attack();
       if (!this.pointerLocked && e.pointerType === 'mouse') {
         this.canvas.requestPointerLock?.();
       }
@@ -536,6 +595,10 @@ export class Game {
 
   doJump() {
     this.jumpQueued = true;
+  }
+
+  onAttackButton() {
+    this.attack();
   }
 
   rotateCamera(dx, dy) {
@@ -741,8 +804,8 @@ export class Game {
       return;
     }
 
-    // Чекпоинты
-    for (const cp of this.level.checkpoints) {
+    // Чекпоинты (в гонке и Blox Fruits их считает только сервер)
+    if (this.mode === 'obby') for (const cp of this.level.checkpoints) {
       if (cp.i <= this.stage) continue;
       const dx = this.pos.x - cp.x;
       const dz = this.pos.z - cp.z;
@@ -752,7 +815,7 @@ export class Game {
     }
 
     // Финиш
-    if (!this.finished) {
+    if (this.mode === 'obby' && !this.finished) {
       const f = this.level.finish;
       const dx = this.pos.x - f.x;
       const dz = this.pos.z - f.z;
@@ -829,6 +892,279 @@ export class Game {
     }, 850);
   }
 
+
+  // ---------- Гонки: карт ----------
+  buildKart() {
+    const g = new THREE.Group();
+    const shirt = this.avatar?.shirt || '#e2231a';
+    const bodyMat = new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.42, metalness: 0.25 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: '#22262e', roughness: 0.75, metalness: 0.15 });
+    const tyreMat = new THREE.MeshStandardMaterial({ color: '#14161b', roughness: 0.92 });
+
+    const chassis = new THREE.Mesh(plateGeometry(3.1, 0.55, 4.3), bodyMat);
+    chassis.position.y = 0.62;
+    g.add(chassis);
+
+    const nose = new THREE.Mesh(plateGeometry(2.5, 0.3, 1.5), bodyMat);
+    nose.position.set(0, 0.42, 2.0);
+    g.add(nose);
+
+    const seat = new THREE.Mesh(plateGeometry(1.5, 0.75, 0.35), darkMat);
+    seat.position.set(0, 1.12, -0.55);
+    g.add(seat);
+
+    const wing = new THREE.Mesh(plateGeometry(3.3, 0.16, 0.7), bodyMat);
+    wing.position.set(0, 1.7, -2.05);
+    g.add(wing);
+    for (const sx of [-1.2, 1.2]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.75, 0.18), darkMat);
+      post.position.set(sx, 1.3, -2.05);
+      g.add(post);
+    }
+
+    const wheelGeo = new THREE.CylinderGeometry(0.58, 0.58, 0.42, 16);
+    const rimGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.44, 12);
+    const rimMat = new THREE.MeshStandardMaterial({ color: '#dfe6f2', roughness: 0.35, metalness: 0.6 });
+    this.kartWheels = [];
+    for (const [wx, wz] of [[-1.55, 1.35], [1.55, 1.35], [-1.55, -1.4], [1.55, -1.4]]) {
+      const wheel = new THREE.Group();
+      const tyre = new THREE.Mesh(wheelGeo, tyreMat);
+      tyre.rotation.z = Math.PI / 2;
+      const rim = new THREE.Mesh(rimGeo, rimMat);
+      rim.rotation.z = Math.PI / 2;
+      wheel.add(tyre, rim);
+      wheel.position.set(wx, 0.58, wz);
+      wheel.castShadow = true;
+      g.add(wheel);
+      this.kartWheels.push(wheel);
+    }
+
+    g.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+    this.kart = g;
+    this.scene.add(g);
+
+    // Водитель сидит: подгибаем ноги и опускаем аватар в кокпит.
+    const parts = this.player.userData?.parts;
+    if (parts) {
+      parts.legL.rotation.x = -1.15;
+      parts.legR.rotation.x = -1.15;
+      parts.armL.rotation.x = -1.05;
+      parts.armR.rotation.x = -1.05;
+    }
+    this.driverOffset = 0.95;
+    this.kartSpeed = 0;
+  }
+
+  stepKart(dt) {
+    if (this.dead) return;
+    const keys = this.keys;
+    let throttle = 0;
+    let steer = 0;
+    if (this.inputEnabled) {
+      if (keys.has('KeyW') || keys.has('ArrowUp')) throttle += 1;
+      if (keys.has('KeyS') || keys.has('ArrowDown')) throttle -= 1;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) steer += 1;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) steer -= 1;
+      // На телефоне: джойстик вверх — газ, вниз — тормоз, влево/вправо — руль.
+      throttle += -this.joystick.y;
+      steer += this.joystick.x;
+      throttle = clamp(throttle, -1, 1);
+      steer = clamp(steer, -1, 1);
+    }
+
+    const maxFwd = 31;
+    const maxRev = 9;
+    if (throttle > 0) this.kartSpeed += 24 * dt;
+    else if (throttle < 0) this.kartSpeed -= 30 * dt;
+    else this.kartSpeed -= this.kartSpeed * 1.35 * dt;
+    this.kartSpeed = clamp(this.kartSpeed, -maxRev, maxFwd);
+
+    const steerRate = 1.75 * Math.min(1, Math.abs(this.kartSpeed) / 9);
+    this.yaw += steer * steerRate * dt * (this.kartSpeed < -0.2 ? -1 : 1);
+    this.yawTarget = this.yaw;
+
+    this.vel.x = Math.sin(this.yaw) * this.kartSpeed;
+    this.vel.z = Math.cos(this.yaw) * this.kartSpeed;
+    this.vel.y = Math.max(-70, this.vel.y - GRAVITY * dt);
+
+    this.onGround = false;
+    this.groundBox = null;
+    this.moveAxis('y', this.vel.y * dt);
+    this.moveAxis('x', this.vel.x * dt);
+    this.moveAxis('z', this.vel.z * dt);
+
+    for (const b of this.boxes) {
+      if (this.pos.x + HALF <= b.x1 || this.pos.x - HALF >= b.x2) continue;
+      if (this.pos.z + HALF <= b.z1 || this.pos.z - HALF >= b.z2) continue;
+      if (this.pos.y - b.y2 <= 0.08 && this.pos.y - b.y2 >= -0.12) {
+        this.onGround = true;
+        this.groundBox = b;
+        if (this.vel.y < 0) this.vel.y = 0;
+        break;
+      }
+    }
+    if (this.onGround) this.kartSpeed *= 0.995;
+
+    // Камера едет за картом
+    this.camYaw = lerpAngle(this.camYaw, this.yaw + Math.PI, Math.min(1, dt * 5));
+
+    if (this.pos.y < this.killY) this.die('fall');
+  }
+
+  // ---------- Blox Fruits: фрукты, враги и удары ----------
+  buildFruits() {
+    this.fruitMeshes = new Map();
+    this.enemyMeshes = new Map();
+    this.attackCooldown = 0;
+
+    const fruitGeo = new THREE.SphereGeometry(0.62, 18, 14);
+    for (const f of this.level.fruits || []) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: f.color || '#ff4d6d',
+        emissive: new THREE.Color(f.color || '#ff4d6d'),
+        emissiveIntensity: 0.5,
+        roughness: 0.35,
+        metalness: 0.15
+      });
+      const ball = new THREE.Mesh(fruitGeo, mat);
+      ball.castShadow = true;
+      group.add(ball);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.35, 6), new THREE.MeshStandardMaterial({ color: '#4b7a3a' }));
+      stem.position.y = 0.72;
+      group.add(stem);
+      group.position.set(f.x, f.y, f.z);
+      group.userData = { baseY: f.y, phase: Math.random() * 6.28, id: f.id };
+      this.scene.add(group);
+      this.fruitMeshes.set(f.id, group);
+    }
+
+    for (const e of this.level.enemies || []) {
+      this.addEnemyModel(e);
+    }
+
+    // Эффект удара: кольцо перед игроком
+    const slash = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 2.4, 24, 1, 0, Math.PI * 0.9),
+      new THREE.MeshBasicMaterial({ color: '#fff2a8', transparent: true, opacity: 0, side: THREE.DoubleSide })
+    );
+    slash.rotation.x = -Math.PI / 2;
+    this.slash = slash;
+    this.scene.add(slash);
+  }
+
+  addEnemyModel(e) {
+    const bodyColor = e.boss ? '#8a1b2f' : e.kind === 'brute' ? '#6b3fa0' : '#3a4256';
+    const skinColor = e.boss ? '#e86a86' : '#c98b57';
+    const scale = e.boss ? 1.8 : e.kind === 'brute' ? 1.25 : 1;
+    const group = new THREE.Group();
+
+    const torso = new THREE.Mesh(plateGeometry(1.5 * scale, 1.9 * scale, 0.9 * scale), new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.7 }));
+    torso.position.y = 1.9 * scale;
+    group.add(torso);
+    const head = new THREE.Mesh(plateGeometry(1.25 * scale, 1.15 * scale, 1.15 * scale), new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.75 }));
+    head.position.y = 3.1 * scale;
+    group.add(head);
+    for (const sx of [-0.9, 0.9]) {
+      const arm = new THREE.Mesh(plateGeometry(0.42 * scale, 1.6 * scale, 0.42 * scale), new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.75 }));
+      arm.position.set(sx * scale, 2.0 * scale, 0);
+      group.add(arm);
+    }
+    const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(2.4 * scale, 0.26), new THREE.MeshBasicMaterial({ color: '#11151d', transparent: true, opacity: 0.75 }));
+    hpBg.position.y = 4.2 * scale;
+    const hpBar = new THREE.Mesh(new THREE.PlaneGeometry(2.3 * scale, 0.18), new THREE.MeshBasicMaterial({ color: e.boss ? '#ff3366' : '#ff5b3d' }));
+    hpBar.position.y = 4.2 * scale;
+    hpBar.position.z = 0.01;
+    group.add(hpBg, hpBar);
+
+    group.position.set(e.x, e.y, e.z);
+    group.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
+    this.scene.add(group);
+    this.enemyMeshes.set(e.id, { group, hpBar, bg: hpBg, maxHp: e.maxHp || e.hp, scale, target: new THREE.Vector3(e.x, e.y, e.z) });
+  }
+
+  attack() {
+    if (this.mode !== 'fruits' || !this.inputEnabled || this.dead) return;
+    if (this.time < this.attackCooldown) return;
+    this.attackCooldown = this.time + 0.42;
+    this.onEvent('attack');
+    if (this.slash) {
+      const fx = Math.sin(this.yaw);
+      const fz = Math.cos(this.yaw);
+      this.slash.position.set(this.pos.x + fx * 1.5, this.pos.y + 1.6, this.pos.z + fz * 1.5);
+      this.slash.rotation.z = -this.yaw;
+      this.slash.userData.life = 0.24;
+      this.slash.material.opacity = 0.85;
+    }
+  }
+
+  applyEnemies(list) {
+    if (!Array.isArray(list)) return;
+    for (const info of list) {
+      if (!Array.isArray(info)) continue;
+      const [id, x, z, hp, maxHp, level, kind, alive] = info;
+      let e = this.enemyMeshes.get(id);
+      if (!e) {
+        this.addEnemyModel({ id, x, z, y: 1, hp, maxHp, level, kind, boss: kind === 'boss' });
+        e = this.enemyMeshes.get(id);
+        if (!e) continue;
+      }
+      e.target.set(x, 1, z);
+      e.hp = hp;
+      e.maxHp = maxHp || e.maxHp;
+      e.alive = !!alive;
+      e.group.visible = !!alive;
+      const ratio = Math.max(0, Math.min(1, hp / (e.maxHp || 1)));
+      e.hpBar.scale.x = Math.max(0.001, ratio);
+      e.hpBar.position.x = -((1 - ratio) * 1.15) * e.scale;
+    }
+  }
+
+  updateEnemies(dt) {
+    for (const e of this.enemyMeshes.values()) {
+      if (!e.group.visible) continue;
+      e.group.position.lerp(e.target, 1 - Math.exp(-8 * dt));
+      e.group.rotation.y = Math.atan2(this.pos.x - e.group.position.x, this.pos.z - e.group.position.z);
+      e.hpBar.quaternion.copy(this.camera.quaternion);
+      e.bg.quaternion.copy(this.camera.quaternion);
+      e.hpBar.rotation.z = 0;
+    }
+  }
+
+  updateFruits(dt) {
+    for (const f of this.fruitMeshes.values()) {
+      if (!f.visible) continue;
+      f.rotation.y += dt * 1.6;
+      f.position.y = f.userData.baseY + Math.sin(this.time * 2 + f.userData.phase) * 0.2;
+    }
+    if (this.slash && this.slash.userData.life > 0) {
+      this.slash.userData.life -= dt;
+      this.slash.material.opacity = Math.max(0, this.slash.userData.life * 3.4);
+    }
+  }
+
+  setFruitsActive(ids) {
+    const set = new Set(ids || []);
+    for (const [id, mesh] of this.fruitMeshes) mesh.visible = set.has(id);
+  }
+
+  takeFruit(id) {
+    const mesh = this.fruitMeshes.get(id);
+    if (mesh) mesh.visible = false;
+  }
+
+  showFruit(id) {
+    const mesh = this.fruitMeshes.get(id);
+    if (mesh) mesh.visible = true;
+  }
+
   // ---------- Кадр ----------
   loop(now) {
     if (this.disposed) return;
@@ -843,25 +1179,49 @@ export class Game {
     let guard = 0;
     while (remaining > 0 && guard++ < 6) {
       const step = Math.min(remaining, 1 / 90);
-      this.stepPhysics(step);
+      if (this.mode === 'race') this.stepKart(step);
+      else this.stepPhysics(step);
       remaining -= step;
     }
 
-    this.yaw = lerpAngle(this.yaw, this.yawTarget, Math.min(1, dt * 14));
-    this.player.position.copy(this.pos);
-    this.player.rotation.y = this.yaw;
+    this.yaw = this.mode === 'race' ? this.yaw : lerpAngle(this.yaw, this.yawTarget, Math.min(1, dt * 14));
+    if (this.mode === 'race') {
+      this.player.position.set(this.pos.x, this.pos.y + (this.driverOffset || 0.95), this.pos.z);
+      this.player.rotation.y = this.yaw;
+      this.player.visible = !this.dead;
+      if (this.kart) {
+        this.kart.position.copy(this.pos);
+        this.kart.rotation.y = this.yaw;
+        this.kart.visible = !this.dead;
+      }
+      for (const w of this.kartWheels || []) w.rotation.x += this.kartSpeed * dt * 0.7;
+      this.shadowBlob.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z);
+      this.shadowBlob.material.opacity = 0.2;
+      this.shadowBlob.scale.setScalar(1.9);
+      this.onEvent('speed', Math.abs(Math.round(this.kartSpeed * 3.6)));
+      this.anim = 'idle';
+    } else {
+      this.player.position.copy(this.pos);
+      this.player.rotation.y = this.yaw;
+      const horizSpeed = Math.hypot(this.vel.x, this.vel.z) / SPEED;
+      const anim = this.dead ? 'idle' : !this.onGround ? 'jump' : horizSpeed > 0.12 ? 'run' : 'idle';
+      this.anim = anim;
+      poseAvatar(this.player, { anim, t: this.time, speed: horizSpeed });
+      this.player.visible = !this.dead;
+      this.shadowBlob.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z);
+      this.shadowBlob.visible = !this.dead;
+      this.shadowBlob.material.opacity = this.onGround ? 0.18 : 0.08;
+    }
     const horizSpeed = Math.hypot(this.vel.x, this.vel.z) / SPEED;
-    const anim = this.dead ? 'idle' : !this.onGround ? 'jump' : horizSpeed > 0.12 ? 'run' : 'idle';
-    poseAvatar(this.player, { anim, t: this.time, speed: horizSpeed });
-    this.player.visible = !this.dead;
 
-    // Тень-пятно под игроком
-    this.shadowBlob.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z);
     this.shadowBlob.visible = !this.dead;
-    this.shadowBlob.material.opacity = this.onGround ? 0.18 : 0.08;
 
     this.updateRemotes(dt);
     this.updateCoins();
+    if (this.mode === 'fruits') {
+      this.updateFruits(dt);
+      this.updateEnemies(dt);
+    }
     this.updateCamera(dt);
     this.updateSun();
     if (this.dust) {
@@ -875,7 +1235,7 @@ export class Game {
       this.netAcc = 0;
       const flag = this.teleportFlag;
       this.teleportFlag = false;
-      this.onEvent('net', { p: [this.pos.x, this.pos.y, this.pos.z], y: this.yaw, a: anim, r: flag ? 1 : 0 });
+      this.onEvent('net', { p: [this.pos.x, this.pos.y, this.pos.z], y: this.yaw, a: this.anim || 'idle', r: flag ? 1 : 0 });
     }
 
     this.renderer.render(this.scene, this.camera);

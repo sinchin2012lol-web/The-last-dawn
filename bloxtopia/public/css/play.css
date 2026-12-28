@@ -656,3 +656,83 @@ body.playing main {
 .play-root .hud {
   z-index: 2;
 }
+
+/* ---------- Гонки и Blox Fruits ---------- */
+.hud-stat[hidden] { display: none !important; }
+
+.combat-hud[hidden] { display: none !important; }
+.combat-hud {
+  position: absolute;
+  left: 16px;
+  bottom: 92px;
+  width: min(280px, 42vw);
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(10, 14, 22, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  color: #eef3fb;
+  z-index: 2;
+  font-size: 12.5px;
+}
+.hp-track {
+  position: relative;
+  height: 18px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.hp-track i {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: linear-gradient(90deg, #3ddc84, #8ef0b0);
+  transition: width 0.18s ease, background 0.25s ease;
+}
+.hp-track i.low { background: linear-gradient(90deg, #ff5252, #ff9c6b); }
+.hp-track span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 11.5px;
+  color: #0d1520;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.combat-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  color: #cfd9e8;
+  flex-wrap: wrap;
+}
+.combat-row b { color: #fff; }
+.combat-tip { margin-left: auto; color: #93a1b6; }
+
+.play-root.hurt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 60%, rgba(255, 40, 40, 0) 45%, rgba(255, 40, 40, 0.45) 100%);
+  z-index: 3;
+}
+
+.mobile-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-end;
+}
+.attack-btn {
+  background: linear-gradient(180deg, #ff6b6b, #e2231a) !important;
+  box-shadow: 0 8px 20px rgba(226, 35, 26, 0.35) !important;
+}
+.attack-btn[hidden], #jump-btn[hidden] { display: none !important; }
+
+.jump-btn[hidden],
+.attack-btn[hidden] {
+  display: none !important;
+}

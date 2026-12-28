@@ -69,7 +69,7 @@ export function gameCard(p) {
       <div class="play-hover"><span>Играть</span></div>
     </div>
     <h3>${esc(p.title)}</h3>
-    <p class="meta">${esc(p.genre)}<span class="sep"></span><span class="diff ${diffClass(p.difficulty)}">${esc(p.difficulty)}</span>${p.custom ? `<span class="sep"></span><span class="by">${esc(p.author || 'игрок')}</span>` : ''}</p>
+    <p class="meta">${p.mode === 'race' ? 'Гонки' : p.mode === 'fruits' ? 'Blox Fruits' : esc(p.genre)}<span class="sep"></span><span class="diff ${diffClass(p.difficulty)}">${esc(p.difficulty)}</span>${p.custom ? `<span class="sep"></span><span class="by">${esc(p.author || 'игрок')}</span>` : ''}</p>
   </a>`;
 }
 

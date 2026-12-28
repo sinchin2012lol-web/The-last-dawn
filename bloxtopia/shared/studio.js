@@ -22,7 +22,12 @@ export const STUDIO_TOOLS = [
   { kind: 'start', label: 'Старт', hint: 'Где появляются игроки' }
 ];
 
-export const STUDIO_GENRES = ['Обби', 'Паркур', 'Спидран', 'Приключение', 'Песочница'];
+export const STUDIO_GENRES = ['Обби', 'Паркур', 'Спидран', 'Гонки', 'Приключение', 'Песочница'];
+// Режимы, которые игрок может собрать сам: обычное обби и гонка по кольцу.
+export const STUDIO_MODES = [
+  { id: 'obby', label: 'Обби', hint: 'Прыжки по плитам до финиша' },
+  { id: 'race', label: 'Гонки', hint: 'Круг по трассе: чекпоинты-ворота и финиш, 3 круга' }
+];
 export const STUDIO_DIFFICULTY = ['Легко', 'Средне', 'Сложно'];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -35,7 +40,8 @@ export function normalizePlaceData(raw) {
   if (title.length > 42) throw new Error('Название не длиннее 42 символов');
 
   const desc = String(raw?.desc || '').trim().slice(0, 280);
-  const genre = STUDIO_GENRES.includes(raw?.genre) ? raw.genre : 'Обби';
+  const mode = raw?.mode === 'race' ? 'race' : 'obby';
+  const genre = STUDIO_GENRES.includes(raw?.genre) ? raw.genre : mode === 'race' ? 'Гонки' : 'Обби';
   const difficulty = STUDIO_DIFFICULTY.includes(raw?.difficulty) ? raw.difficulty : 'Легко';
   const theme = THEMES[raw?.theme] ? raw.theme : 'sky';
 
@@ -61,10 +67,14 @@ export function normalizePlaceData(raw) {
   if (count('finish') !== 1) throw new Error('Поставь ровно один финиш');
   if (count('coin') > MAX_COINS) throw new Error(`Монет максимум ${MAX_COINS}`);
   if (count('start') > 1) throw new Error('Старт может быть только один');
+  if (mode === 'race') {
+    if (count('checkpoint') < 2) throw new Error('Для гонки нужно минимум 2 чекпоинта-ворота');
+    if (count('hazard') > 0) throw new Error('На гоночной трассе не нужна лава — убери её');
+  }
   const bad = blocks.find((b) => b.kind !== 'coin' && b.kind !== 'finish' && false);
   if (bad) throw new Error('Некорректный блок');
 
-  return { title, desc, genre, difficulty, theme, blocks };
+  return { title, desc, genre, difficulty, theme, mode, blocks };
 }
 
 /** Собирает уровень для комнаты/движка из блоков Студии. */
@@ -129,12 +139,23 @@ export function buildStudioLevel(place) {
     }
   }
 
-  // Чекпоинты нумеруем от старта — так же, как в готовых мирах
-  checkpoints.sort((a, b) => {
-    const da = (a.x - spawn.x) ** 2 + (a.z - spawn.z) ** 2;
-    const db = (b.x - spawn.x) ** 2 + (b.z - spawn.z) ** 2;
-    return da - db;
-  });
+  // Чекпоинты нумеруем от старта. В гонке — по кругу вокруг центра трассы,
+  // иначе порядок ворот зависел бы от расстояния и круг не сходился.
+  if ((place.mode || 'obby') === 'race') {
+    const base = Math.atan2(spawn.z, spawn.x);
+    const angle = (c) => {
+      let a = Math.atan2(c.z, c.x) - base;
+      while (a < 0) a += Math.PI * 2;
+      return a;
+    };
+    checkpoints.sort((a, b) => angle(a) - angle(b));
+  } else {
+    checkpoints.sort((a, b) => {
+      const da = (a.x - spawn.x) ** 2 + (a.z - spawn.z) ** 2;
+      const db = (b.x - spawn.x) ** 2 + (b.z - spawn.z) ** 2;
+      return da - db;
+    });
+  }
   checkpoints.forEach((c, i) => {
     c.i = i + 1;
   });

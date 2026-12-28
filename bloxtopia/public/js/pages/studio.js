@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { api } from '../api.js';
 import { esc, fmtNum, toast, section } from '../ui.js';
-import { CELL, LAYER, LIMIT, MAX_LAYER, STUDIO_TOOLS, STUDIO_GENRES, STUDIO_DIFFICULTY } from '/shared/studio.js';
+import { CELL, LAYER, LIMIT, MAX_LAYER, STUDIO_TOOLS, STUDIO_GENRES, STUDIO_DIFFICULTY, STUDIO_MODES } from '/shared/studio.js';
 import { THEMES } from '/shared/places.js';
 
 const THEME_KEYS = Object.keys(THEMES);
@@ -40,6 +40,23 @@ function starterBlocks() {
   blocks.push({ x: 2, y: 1, z: -3, kind: 'solid' });
   blocks.push({ x: 1, y: 1, z: -3, kind: 'solid' });
   blocks.push({ x: 1, y: 1, z: -3, kind: 'checkpoint' });
+  return blocks;
+}
+
+// Готовая заготовка гоночной трассы: кольцо из плит, ворота и финиш.
+function starterRaceBlocks() {
+  const blocks = [];
+  const radius = 8;
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    blocks.push({ x: Math.round(Math.cos(a) * radius), y: 0, z: Math.round(Math.sin(a) * radius), kind: 'solid' });
+  }
+  for (let k = 1; k <= 4; k++) {
+    const a = (k / 5) * Math.PI * 2 + 0.4;
+    blocks.push({ x: Math.round(Math.cos(a) * radius), y: 0, z: Math.round(Math.sin(a) * radius), kind: 'checkpoint' });
+  }
+  blocks.push({ x: radius, y: 0, z: 0, kind: 'finish' });
+  blocks.push({ x: radius - 1, y: 0, z: 0, kind: 'start' });
   return blocks;
 }
 
@@ -387,7 +404,7 @@ async function listPage(app) {
         <a class="st-card-thumb" href="#/studio/${esc(p.id)}"><img src="${esc(p.thumb)}?w=640&h=360" alt=""></a>
         <div class="st-card-body">
           <b>${esc(p.title)}</b>
-          <span>${esc(p.genre)} · ${esc(p.difficulty)} · ${fmtNum(p.online)} онлайн</span>
+          <span>${p.mode === 'race' ? 'Гонки' : esc(p.genre)} · ${esc(p.difficulty)} · ${fmtNum(p.online)} онлайн</span>
           <div class="st-card-actions">
             <a class="btn sm" href="#/studio/${esc(p.id)}">Редактировать</a>
             <a class="btn dark sm" href="#/play/${esc(p.id)}">Играть</a>
@@ -465,7 +482,8 @@ export async function render({ app, state, id, ctx }) {
     genre: place?.genre || 'Обби',
     difficulty: place?.difficulty || 'Легко',
     theme: place?.theme || 'sky',
-    blocks: place?.blocks?.length ? place.blocks : starterBlocks()
+    mode: place?.mode || 'obby',
+    blocks: place?.blocks?.length ? place.blocks : (place?.mode === 'race' ? starterRaceBlocks() : starterBlocks())
   };
 
   let disposeEditor = null;
@@ -519,6 +537,13 @@ export async function render({ app, state, id, ctx }) {
           <div class="st-group">
             <h3>Описание</h3>
             <textarea class="st-input" id="st-desc" maxlength="280" rows="3" placeholder="Что ждёт игроков?">${esc(world.desc)}</textarea>
+          </div>
+          <div class="st-group">
+            <h3>Режим</h3>
+            <div class="st-chips" id="st-mode">
+              ${STUDIO_MODES.map((m) => `<button class="chip ${world.mode === m.id ? 'active' : ''}" data-mode="${m.id}" title="${esc(m.hint)}">${esc(m.label)}</button>`).join('')}
+            </div>
+            <div class="st-tool-hint" id="st-mode-hint">${esc(STUDIO_MODES.find((m) => m.id === world.mode)?.hint || '')}</div>
           </div>
           <div class="st-row">
             <div class="st-group">
@@ -582,6 +607,23 @@ export async function render({ app, state, id, ctx }) {
         toolHint.textContent = btn.title || '';
       });
 
+      let mode = world.mode;
+      const modeHint = root.querySelector('#st-mode-hint');
+      root.querySelectorAll('#st-mode .chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          root.querySelectorAll('#st-mode .chip').forEach((c) => c.classList.toggle('active', c === chip));
+          mode = chip.dataset.mode;
+          modeHint.textContent = chip.title || '';
+          if (mode === 'race') {
+            // Гонке нужны ворота и финиш — подсказываем, если их ещё нет
+            const stats = editor.blocks();
+            if (stats.filter((b) => b.kind === 'checkpoint').length < 2) {
+              toast('Для гонки поставь минимум 2 чекпоинта-ворота и финиш', 'error');
+            }
+          }
+        });
+      });
+
       root.querySelectorAll('#st-difficulty .chip').forEach((chip) => {
         chip.addEventListener('click', () => {
           root.querySelectorAll('#st-difficulty .chip').forEach((c) => c.classList.toggle('active', c === chip));
@@ -634,6 +676,7 @@ export async function render({ app, state, id, ctx }) {
             genre: genreSel.value,
             difficulty: root.querySelector('#st-difficulty .chip.active')?.dataset.diff || 'Легко',
             theme: themeSel.value,
+            mode,
             blocks: editor.blocks()
           };
           const res = currentId ? await api.studioUpdate(currentId, payload) : await api.studioCreate(payload);

@@ -31,10 +31,21 @@ function fatal(err) {
     process.exit(1);
   }
 }
-process.on('uncaughtException', fatal);
-process.on('unhandledRejection', fatal);
+process.on('uncaughtException', (err) => {
+  try {
+    store.flush();
+  } catch {}
+  fatal(err);
+});
+process.on('unhandledRejection', (err) => {
+  try {
+    store.flush();
+  } catch {}
+  fatal(err);
+});
 
 store.load();
+store.pruneSessions();
 const hub = new Hub();
 
 const MIME = {
@@ -345,6 +356,7 @@ async function start() {
 
 start();
 
+// Сохраняем базу при любом способе выхода, чтобы аккаунты не терялись.
 process.on('SIGINT', () => {
   store.flush();
   process.exit(0);
@@ -353,3 +365,13 @@ process.on('SIGTERM', () => {
   store.flush();
   process.exit(0);
 });
+process.on('exit', () => {
+  try {
+    store.flush();
+  } catch {}
+});
+process.on('SIGHUP', () => {
+  store.flush();
+  process.exit(0);
+});
+setInterval(() => store.flush(), 2000).unref?.();

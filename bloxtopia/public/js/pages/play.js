@@ -2,6 +2,20 @@ import { api } from '../api.js';
 import { esc, fmtNum, fmtMs, toast, icons, playersLabel } from '../ui.js';
 import { Game } from '../play/engine.js';
 
+const RACE_TIPS = [
+  'Совет: W — газ, S — тормоз, A и D — руль.',
+  'Совет: круг засчитывается, только если проехать все ворота по порядку.',
+  'Совет: на повороте сбрось газ, иначе карт улетит с трассы.',
+  'Совет: время за все круги попадает в таблицу рекордов мира.'
+];
+
+const FRUITS_TIPS = [
+  'Совет: ЛКМ или F — удар, E — съесть фрукт.',
+  'Совет: фрукт даёт прибавку к урону на время.',
+  'Совет: за победы над врагами растёт уровень и урон.',
+  'Совет: на дальнем острове сидит босс — иди туда с уровнем повыше.'
+];
+
 const TIPS = [
   'Совет: после падения ты возвращаешься на последний чекпоинт.',
   'Совет: Shift — бег. Иногда разбег важнее прыжка.',
@@ -24,7 +38,17 @@ function ensureCss() {
 export async function render({ app, state, id }) {
   const data = await api.place(id);
   const place = data.place;
+  const mode = place.mode || 'obby';
+  const laps = place.laps || 3;
   const totalCheckpoints = data.trajectory.checkpoints;
+  const hint =
+    mode === 'race'
+      ? 'W — газ · S — тормоз · A/D — руль · Enter — чат · F11 — на весь экран · Esc — выход'
+      : mode === 'fruits'
+        ? 'WASD — бег · ЛКМ или F — удар · E — съесть фрукт · Enter — чат · F11 — на весь экран'
+        : 'WASD — движение · Пробел — прыжок · клик — мышь · Enter — чат · F11 — на весь экран · Esc — выход';
+  const tipList = mode === 'race' ? RACE_TIPS : mode === 'fruits' ? FRUITS_TIPS : TIPS;
+  const tip = tipList[Math.floor(Math.random() * tipList.length)];
 
   return {
     title: place.title,
@@ -41,7 +65,10 @@ export async function render({ app, state, id }) {
           <div class="hud-right">
             <div class="hud-stat" title="Собрано монет"><span class="coin">B</span><span id="hud-coins">0</span></div>
             <div class="hud-stat" title="Время в мире"><span id="hud-time">0:00</span></div>
-            <div class="hud-stat hide-mobile" title="Чекпоинт"><small>ЧП</small><span id="hud-stage">0/${totalCheckpoints}</span></div>
+            <div class="hud-stat hide-mobile" title="Чекпоинт" ${mode !== 'obby' ? 'hidden' : ''}><small>ЧП</small><span id="hud-stage">0/${totalCheckpoints}</span></div>
+            <div class="hud-stat" id="hud-lap-wrap" title="Круг" ${mode === 'race' ? '' : 'hidden'}><small>Круг</small><span id="hud-lap">1/${laps}</span></div>
+            <div class="hud-stat" id="hud-speed-wrap" title="Скорость" ${mode === 'race' ? '' : 'hidden'}><span id="hud-speed">0</span><small>км/ч</small></div>
+            <div class="hud-stat" id="hud-level-wrap" title="Уровень" ${mode === 'fruits' ? '' : 'hidden'}><small>Ур.</small><span id="hud-level">1</span></div>
             <div class="hud-stat hide-mobile" title="Задержка"><span id="hud-ping">— мс</span></div>
             <button class="hud-btn" id="fs-btn" title="На весь экран (F11)" aria-label="На весь экран">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 15v5h-5M15 4h5v5M9 20H4v-5"/></svg>
@@ -57,12 +84,24 @@ export async function render({ app, state, id }) {
           </form>
         </div>
 
-        <div class="hud-hint" id="hud-hint">WASD — движение · Пробел — прыжок · клик — мышь · Enter — чат · F11 — на весь экран · Esc — выход</div>
+        <div class="hud-hint" id="hud-hint">${hint}</div>
+
+        <div class="combat-hud" id="combat-hud" ${mode === 'fruits' ? '' : 'hidden'}>
+          <div class="hp-track"><i id="hp-fill" style="width:100%"></i><span id="hp-text">100 / 100</span></div>
+          <div class="combat-row">
+            <span>Фруктов: <b id="c-fruits">0</b></span>
+            <span>Побед: <b id="c-kills">0</b></span>
+            <span class="combat-tip">E — съесть фрукт</span>
+          </div>
+        </div>
       </div>
 
       <div class="mobile-controls">
         <div class="joystick" id="joystick"><div class="knob" id="joystick-knob"></div></div>
-        <button class="jump-btn" id="jump-btn">Прыжок</button>
+        <div class="mobile-actions">
+          <button class="jump-btn attack-btn" id="attack-btn" ${mode === 'fruits' ? '' : 'hidden'}>Удар</button>
+          <button class="jump-btn" id="jump-btn" ${mode === 'race' ? 'hidden' : ''}>${mode === 'race' ? 'Газ' : 'Прыжок'}</button>
+        </div>
       </div>
 
       <div class="players-panel" id="players-panel">
@@ -103,7 +142,7 @@ export async function render({ app, state, id }) {
         <div class="spinner"></div>
         <h2>Загружаем мир</h2>
         <p id="loading-text">Подключаемся к серверу…</p>
-        <div class="tips">${esc(TIPS[Math.floor(Math.random() * TIPS.length)])}</div>
+        <div class="tips">${esc(tip)}</div>
       </div>
     </div>`,
     mount(root) {
@@ -126,6 +165,14 @@ export async function render({ app, state, id }) {
       const hudPlayers = $('#hud-players');
       const hudRoom = $('#hud-room');
       const hudHint = $('#hud-hint');
+      const hudLap = $('#hud-lap');
+      const hudSpeed = $('#hud-speed');
+      const hudLevel = $('#hud-level');
+      const hpFill = $('#hp-fill');
+      const hpText = $('#hp-text');
+      const cFruits = $('#c-fruits');
+      const cKills = $('#c-kills');
+      const attackBtn = $('#attack-btn');
 
       let game = null;
       let ws = null;
@@ -177,6 +224,19 @@ export async function render({ app, state, id }) {
         return `${m}:${String(s).padStart(2, '0')}`;
       }
 
+      function updateHp(hp, maxHp = 100) {
+        const ratio = Math.max(0, Math.min(1, hp / (maxHp || 100)));
+        if (hpFill) hpFill.style.width = `${ratio * 100}%`;
+        if (hpFill) hpFill.classList.toggle('low', ratio <= 0.3);
+        if (hpText) hpText.textContent = `${Math.round(hp)} / ${Math.round(maxHp)}`;
+      }
+
+      function updateCombat(state) {
+        if (state.level !== undefined && hudLevel) hudLevel.textContent = String(state.level);
+        if (state.fruits !== undefined && cFruits) cFruits.textContent = String(state.fruits);
+        if (state.kills !== undefined && cKills) cKills.textContent = String(state.kills);
+      }
+
       function updateHudTime() {
         const ms = finishedAt ? finishedAt - startedAt : Date.now() - startedAt;
         hudTime.textContent = fmtClock(ms);
@@ -197,6 +257,10 @@ export async function render({ app, state, id }) {
           deathFlash.classList.remove('show');
         } else if (type === 'finishLocal') {
           toast('Финиш! Ждём подтверждение сервера…');
+        } else if (type === 'attack') {
+          if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'attack' }));
+        } else if (type === 'speed') {
+          if (hudSpeed) hudSpeed.textContent = String(payload);
         } else if (type === 'restart') {
           finishModal.classList.remove('open');
           finishedAt = 0;
@@ -212,7 +276,10 @@ export async function render({ app, state, id }) {
         $('#finish-coins').textContent = msg.coins ?? game?.coins ?? 0;
         $('#finish-bux').textContent = '+' + (msg.bloxbux ?? 25);
         $('#finish-best').textContent = msg.best ? fmtMs(msg.best) : '—';
-        $('#finish-sub').textContent = `Ты добрался до финиша за ${fmtMs(msg.ms)}`;
+        $('#finish-sub').textContent =
+          mode === 'race'
+            ? `Ты проехал ${msg.laps || laps || 3} круга за ${fmtMs(msg.ms)}`
+            : `Ты добрался до финиша за ${fmtMs(msg.ms)}`;
         finishModal.classList.add('open');
         if (document.pointerLockElement) document.exitPointerLock?.();
         game?.setInputEnabled(false);
@@ -240,9 +307,15 @@ export async function render({ app, state, id }) {
             avatar: me.avatar,
             name: me.name,
             spawn: { x: base.x + Math.cos(ang) * 1.7, y: base.y, z: base.z + Math.sin(ang) * 1.7 },
+            mode,
             onEvent
           });
           game.setCoinsActive(msg.coins || []);
+          if (mode === 'fruits') {
+            game.setFruitsActive(msg.fruits || []);
+            game.applyEnemies(msg.enemies || []);
+            if (me.hp !== undefined) updateHp(me.hp, me.maxHp || 100);
+          }
           window.__game = game;
           for (const p of msg.room.players) if (p.id !== me.id) game.addRemote(p);
           for (const c of msg.chat || []) appendChat(c);
@@ -265,6 +338,7 @@ export async function render({ app, state, id }) {
 
         if (msg.t === 'snap') {
           game?.applySnapshot(msg.players);
+          if (msg.enemies) game?.applyEnemies(msg.enemies);
           return;
         }
 
@@ -306,10 +380,12 @@ export async function render({ app, state, id }) {
           if (p) {
             p.coins = msg.coins;
             p.stage = msg.stage;
+            if (msg.lap !== undefined) p.lap = msg.lap;
           }
           if (msg.id === me?.id) {
             hudCoins.textContent = msg.coins;
-            hudStage.textContent = `${msg.stage}/${totalCheckpoints}`;
+            if (msg.stage !== undefined && mode !== 'race') hudStage.textContent = `${msg.stage}/${totalCheckpoints}`;
+            if (msg.lap !== undefined && hudLap) hudLap.textContent = `${Math.min(msg.lap + 1, laps)}/${laps}`;
             game?.setServerStage(msg.stage);
           }
           renderPlayers();
@@ -319,6 +395,69 @@ export async function render({ app, state, id }) {
         if (msg.t === 'checkpoint') {
           game?.setServerStage(msg.stage);
           hudStage.textContent = `${msg.stage}/${totalCheckpoints}`;
+          return;
+        }
+
+        if (msg.t === 'lap') {
+          if (hudLap) hudLap.textContent = `${Math.min(msg.lap + 1, msg.laps)}/${msg.laps}`;
+          toast(`Круг ${msg.lap}/${msg.laps} — ${fmtMs(msg.lapMs)}`);
+          return;
+        }
+
+        if (msg.t === 'xp') {
+          updateCombat(msg);
+          return;
+        }
+
+        if (msg.t === 'hp') {
+          updateHp(msg.hp, msg.maxHp);
+          return;
+        }
+
+        if (msg.t === 'hurt') {
+          updateHp(msg.hp, msg.maxHp);
+          document.querySelector('.play-root')?.classList.add('hurt');
+          setTimeout(() => document.querySelector('.play-root')?.classList.remove('hurt'), 220);
+          return;
+        }
+
+        if (msg.t === 'died') {
+          updateHp(msg.hp, msg.maxHp);
+          deathFlash.classList.add('show');
+          setTimeout(() => deathFlash.classList.remove('show'), 1200);
+          toast('Ты проиграл бой и вернулся на берег');
+          return;
+        }
+
+        if (msg.t === 'boost') {
+          toast('Фрукт съеден: удар усилен на 12 секунд');
+          return;
+        }
+
+        if (msg.t === 'swing') {
+          return;
+        }
+
+        if (msg.t === 'enemyHit') {
+          if (msg.dead) toast(`Враг побеждён! +${12} опыта`);
+          return;
+        }
+
+        if (msg.t === 'enemyDead') {
+          appendChat({ system: true, text: `${msg.name} победил ${msg.boss ? 'босса' : 'врага'} (+${msg.xp} опыта)` });
+          return;
+        }
+
+        if (msg.t === 'enemyBack') {
+          return;
+        }
+
+        if (msg.t === 'fruit') {
+          if (msg.back) game?.showFruit(msg.id);
+          else {
+            game?.takeFruit(msg.id);
+            if (msg.by === me?.id) toast('Фрукт собран! Нажми E, чтобы усилить удар');
+          }
           return;
         }
 
@@ -370,10 +509,15 @@ export async function render({ app, state, id }) {
           );
         };
         ws.onmessage = (e) => {
+          let parsed = null;
           try {
-            handle(JSON.parse(e.data));
+            parsed = JSON.parse(e.data);
+            handle(parsed);
           } catch (err) {
-            console.warn('bad ws message', err);
+            console.error('bad ws message', parsed?.t, err);
+            if (parsed?.t === 'welcome' && loadingText) {
+              loadingText.textContent = 'Не удалось загрузить мир — обнови страницу.';
+            }
           }
         };
         ws.onclose = () => {
@@ -400,6 +544,20 @@ export async function render({ app, state, id }) {
         hudCoins.textContent = '0';
         renderPlayers();
       });
+
+      attackBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        game?.onAttackButton();
+      });
+
+      // E — съесть фрукт в Blox Fruits
+      const onCombatKey = (e) => {
+        if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+        if (mode === 'fruits' && (e.code === 'KeyE' || e.code === 'KeyУ')) {
+          if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'getFruit' }));
+        }
+      };
+      window.addEventListener('keydown', onCombatKey);
 
       $('#toggle-players').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -547,6 +705,7 @@ export async function render({ app, state, id }) {
         clearInterval(pingTimer);
         clearTimeout(hintTimer);
         document.removeEventListener('keydown', onDocKey);
+        window.removeEventListener('keydown', onCombatKey);
         try {
           ws?.close();
         } catch {}
