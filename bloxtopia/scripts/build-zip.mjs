@@ -1,6 +1,6 @@
 /**
- * Архив с исходниками: dist/bloxtopia-<version>-source.zip
- * Внутри папка bloxtopia-<version>/, скрипты запуска и инструкция.
+ * Архив с исходниками (для разработчиков): dist/bloxtopia-source.zip
+ * Внутри папка bloxtopia-source/, скрипты запуска и предупреждение, что это не игра.
  */
 import { ZipArchive } from 'archiver';
 import fs from 'node:fs';
@@ -12,10 +12,10 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 const dist = path.join(root, 'dist');
 fs.mkdirSync(dist, { recursive: true });
 
-const out = path.join(dist, `bloxtopia-${pkg.version}-source.zip`);
+const out = path.join(dist, 'bloxtopia-source.zip');
 if (fs.existsSync(out)) fs.rmSync(out);
 
-const prefix = `bloxtopia-${pkg.version}`;
+const prefix = 'bloxtopia-source';
 const skipDirs = new Set(['node_modules', 'data', 'dist', 'build', '.git', '.github', '.vscode']);
 const skipFiles = new Set(['.DS_Store']);
 const skipExt = new Set(['.exe', '.log']);
@@ -43,9 +43,8 @@ function walk(rel) {
 }
 walk('.');
 
-archive.file(path.join(root, 'packaging/windows/README-SOURCE.txt'), { name: `${prefix}/КАК-ЗАПУСТИТЬ.txt` });
-archive.file(path.join(root, 'packaging/windows/PLAY-node.bat'), { name: `${prefix}/PLAY.bat` });
-archive.file(path.join(root, 'packaging/windows/PLAY-node.bat'), { name: `${prefix}/ИГРАТЬ.bat` });
+archive.file(path.join(root, 'packaging/windows/README-SOURCE.txt'), { name: `${prefix}/ЧИТАЙ-МЕНЯ.txt` });
+archive.file(path.join(root, 'packaging/windows/PLAY-node.bat'), { name: `${prefix}/ЗАПУСТИТЬ-ИСХОДНИКИ.bat` });
 
 await archive.finalize();
 await done;

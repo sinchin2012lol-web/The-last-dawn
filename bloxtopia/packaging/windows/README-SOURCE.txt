@@ -1,25 +1,19 @@
-BLOXTOPIA 1.1.0 — исходники
-============================
+﻿BLOXTOPIA — исходники
 
-ЧТО ЭТО
--------
-Исходный код платформы: сервер, клиент, уровни. Чтобы играть, нужен
-Node.js 20 или новее (https://nodejs.org, LTS).
+Это НЕ готовая игра, а папка с кодом. Здесь нет BLOXTOPIA.exe,
+поэтому нужен установленный Node.js 20+ (https://nodejs.org).
 
-ЗАПУСК
-------
-Windows:  двойной клик по ИГРАТЬ.bat (или start.bat)
-Linux/macOS:
-  chmod +x start.sh
-  ./start.sh
+Если тебе просто нужно играть — закрой эту папку и скачай
+BLOXTOPIA-Windows.exe со страницы:
+https://github.com/sinchin2012lol-web/The-last-dawn/releases/latest
 
-Вручную:
-  npm install
-  npm start
+Запуск из исходников:
+   Windows:     двойной клик по start.bat (или PLAY.bat)
+   Linux/macOS: ./start.sh
+   Вручную:     npm install, затем npm start
 
-Открой http://localhost:3000. Первый запуск скачает зависимости (three, ws).
+Адрес игры: http://localhost:3000 (если порт занят — 3001, 3002 и т.д.,
+адрес будет написан в консоли).
 
-ПРОСТО ХОЧУ ИГРАТЬ БЕЗ NODE.JS
-------------------------------
-Скачай на странице релиза BLOXTOPIA-1.1.0-win64.exe (или .zip с ним):
-это готовая игра в одном файле.
+Управление: WASD — идти, Пробел — прыжок, Shift — бег, мышь — камера,
+Enter — чат, F11 — на весь экран, Esc — выход из мира.
