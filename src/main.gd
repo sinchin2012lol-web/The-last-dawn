@@ -46,7 +46,7 @@ func _ready() -> void:
 	_connect_signals()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_write_startup_log()
-	print("«Последний рассвет» 0.5.0 — главное меню готово")
+	print("«Последний рассвет» 0.5.1 — главное меню готово")
 	if _smoke_requested():
 		smoke_mode = true
 		call_deferred("_run_smoke_test")
@@ -461,6 +461,12 @@ func _begin_wakeup() -> void:
 	await get_tree().create_timer(0.55).timeout
 	SFX.play("step_wood_1", -9.0, 0.9)
 	await get_tree().create_timer(0.6).timeout
+	# встал с дивана: шаг на пол перед ним, лицом в комнату
+	if player != null and is_instance_valid(player):
+		player.teleport(world.spawn_point + Vector3(-1.55, 0.02, 0.06))
+		player.rotation.y = deg_to_rad(24.0)
+		player.set_pitch(-2.0)
+	await get_tree().create_timer(0.25).timeout
 	missions.begin_first()
 	await get_tree().create_timer(0.7).timeout
 	if player != null and is_instance_valid(player):
@@ -883,6 +889,49 @@ func _run_smoke_test() -> void:
 				windows.append(q)
 	print("SMOKE: предметы сюжета: записка=%s, инструмент=%d, окна=%d" % [
 		str(note_obj != null), supplies.size(), windows.size()])
+
+	# 1.1б комната игрока: диван, люстра, шторы, ноутбук, корабль «Панда»
+	var lamp_prop: HomeProp = null
+	var curtain_prop: HomeProp = null
+	var laptop_prop: HomeProp = null
+	var ship_prop: HomeProp = null
+	var prop_kinds: Dictionary = {}
+	for node in get_tree().get_nodes_in_group("home_props"):
+		var hp := node as HomeProp
+		if hp == null:
+			continue
+		match hp.kind:
+			"lamp":
+				lamp_prop = hp
+			"curtains":
+				curtain_prop = hp
+			"laptop":
+				laptop_prop = hp
+			"keepsake":
+				ship_prop = hp
+		prop_kinds[hp.kind] = int(prop_kinds.get(hp.kind, 0)) + 1
+	print("SMOKE: комната: люстр=%d, штор=%d, ноутбуков=%d, кораблей=%d" % [
+		int(prop_kinds.get("lamp", 0)), int(prop_kinds.get("curtains", 0)),
+		int(prop_kinds.get("laptop", 0)), int(prop_kinds.get("keepsake", 0))])
+	if lamp_prop != null:
+		lamp_prop.on_click(player)
+		print("SMOKE: люстра горит=%s, свет=%s" % [
+			str(lamp_prop.is_on()), str(lamp_prop.light != null and lamp_prop.light.visible)])
+	if curtain_prop != null:
+		curtain_prop.on_click(player)
+		await get_tree().create_timer(0.7).timeout
+		print("SMOKE: шторы задёрнуты=%s" % str(curtain_prop.is_on()))
+	if laptop_prop != null:
+		laptop_prop.on_click(player)
+		await get_tree().create_timer(0.35).timeout
+		print("SMOKE: ноутбук включён=%s, диалог=%s" % [str(laptop_prop.is_on()), str(dialog.is_open)])
+		if dialog.is_open:
+			dialog.pick(0)
+		await get_tree().create_timer(0.3).timeout
+	if ship_prop != null:
+		ship_prop.on_click(player)
+		print("SMOKE: корабль взят=%s, в рюкзаке=%s" % [
+			str(ship_prop.is_on()), str(GameState.has_item("ship_model"))])
 
 	if note_obj != null:
 		note_obj.on_click(player)

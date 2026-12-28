@@ -2057,25 +2057,30 @@ func _build_spawn_house() -> void:
 	_deco_box_at(root, Vector3(2.0, 0.02, 3.0), Vector3(8.4, 0.14, 0.0), TextureLib.fabric(Color(0.32, 0.3, 0.28)))  # коврик
 	_spawn_container(Vector3(150 + 13.0, 0, 140 - 6.0), "apartments", "locker")
 
-	# ---- комната ----
-	# кровать в дальнем углу комнаты — здесь игрок просыпается
-	_solid(body, Vector3(-14.2, 0.22, -4.6), Vector3(3.1, 0.44, 1.9), wood_light)
-	_deco_box_at(root, Vector3(2.95, 0.22, 1.76), Vector3(-14.2, 0.55, -4.6), TextureLib.fabric(Color(0.72, 0.7, 0.64)))
-	_deco_box_at(root, Vector3(0.78, 0.16, 1.02), Vector3(-15.35, 0.72, -4.6), TextureLib.fabric(Color(0.86, 0.84, 0.78)))
-	_deco_box_at(root, Vector3(1.85, 0.12, 1.72), Vector3(-13.7, 0.68, -4.6), TextureLib.fabric(Color(0.42, 0.24, 0.22)))
-	_deco_box_at(root, Vector3(0.12, 0.95, 1.96), Vector3(-15.82, 0.52, -4.6), wood_dark)
+	# ---- дальняя комната: та самая, где просыпается игрок ----
+	_build_home_bedroom(root, body)
+
+	# ---- холл: стол, лежанка собаки, шкаф, полка, телевизор ----
 	_solid(body, Vector3(-5.0, 0.38, -3.0), Vector3(2.6, 0.76, 1.4), wood_light)  # стол
 	for p in [Vector3(-6.6, 0, -4.4), Vector3(-3.4, 0, -4.4), Vector3(-6.6, 0, -1.7), Vector3(-3.4, 0, -1.7)]:
 		_solid(body, p + Vector3(0, 0.22, 0), Vector3(0.5, 0.44, 0.5), wood_dark)
 	_deco_box_at(root, Vector3(9.0, 0.02, 6.0), Vector3(-6.0, 0.13, -3.2), TextureLib.fabric(Color(0.4, 0.24, 0.22)))  # ковёр
 	_solid(body, Vector3(1.0, 0.25, -5.3), Vector3(2.0, 0.5, 0.9), wood_light)  # лежанка
 	_deco_box_at(root, Vector3(1.6, 0.28, 0.6), Vector3(1.0, 0.63, -5.3), TextureLib.fabric(Color(0.55, 0.5, 0.45)))
-	_solid(body, Vector3(-16.2, 1.0, -1.0), Vector3(0.9, 2.0, 1.6), wood_dark)  # шкаф
-	# шторы на окне комнаты
+	_solid(body, Vector3(3.4, 1.0, -5.6), Vector3(0.9, 2.0, 1.6), wood_dark)  # шкаф
+	# шторы на окне холла
 	for side in [-1.0, 1.0]:
-		_deco_box_at(root, Vector3(0.55, 1.9, 0.08), Vector3(-8.4 + side * 1.15, 1.55, -6.16), TextureLib.fabric(Color(0.62, 0.58, 0.5)))
-	_deco_box_at(root, Vector3(3.2, 0.06, 0.1), Vector3(-8.4, 2.55, -6.16), TextureLib.metal(true))
-	# записка на столе
+		_deco_box_at(root, Vector3(0.5, 1.8, 0.08), Vector3(-5.0 + side * 1.3, 1.5, -6.16), TextureLib.fabric(Color(0.62, 0.58, 0.5)))
+	_deco_box_at(root, Vector3(3.0, 0.06, 0.1), Vector3(-5.0, 2.5, -6.16), TextureLib.metal(true))
+	# у двери комнаты: красный чемодан и пластиковая этажерка с вещами
+	_deco_box_at(root, Vector3(0.42, 0.62, 0.24), Vector3(-9.5, 0.43, -1.5),
+		TextureLib.fabric(Color(0.72, 0.14, 0.12)), Vector3(0, 0.2, 0.06))
+	_deco_box_at(root, Vector3(0.16, 0.05, 0.04), Vector3(-9.5, 0.78, -1.5), CityDetail.dark_mat())
+	for i in range(4):
+		_deco_box_at(root, Vector3(0.52, 0.24, 0.4), Vector3(-9.2, 0.2 + float(i) * 0.26, -0.95),
+			TextureLib.fabric(Color(0.92, 0.92, 0.9)))
+	_deco_box_at(root, Vector3(0.44, 0.16, 0.32), Vector3(-9.2, 1.2, -0.95), TextureLib.fabric(Color(0.24, 0.23, 0.25)))
+	# полка в холле и свет
 	_spawn_container(Vector3(150 - 8.6, 0, 140 - 3.0), "apartments", "shelf")
 	var note_light := OmniLight3D.new()
 	note_light.light_color = Color(1.0, 0.86, 0.62)
@@ -2142,9 +2147,9 @@ func _build_spawn_house() -> void:
 
 	# ---- свет и детали квартиры ----
 	_floor_rects.append(Rect2(center.x - w * 0.5, center.z - d * 0.5, w, d))
-	InteriorFactory.ceiling_lamp(root, Vector3(-11.0, 2.9, -3.4), 1.05)
 	InteriorFactory.ceiling_lamp(root, Vector3(-9.0, 2.9, 4.3), 0.8, Color(1.0, 0.92, 0.74))
 	InteriorFactory.ceiling_lamp(root, Vector3(9.5, 2.9, 0.0), 0.6, Color(1.0, 0.84, 0.6))
+	InteriorFactory.ceiling_lamp(root, Vector3(-2.0, 2.9, -2.6), 0.85)
 	InteriorFactory.radiator(root, Vector3(-8.4, 0.12, -6.0), true)
 	InteriorFactory.radiator(root, Vector3(-2.0, 0.12, -6.0), true)
 	InteriorFactory.radiator(root, Vector3(-13.0, 0.12, 6.05), true)
@@ -2158,10 +2163,338 @@ func _build_spawn_house() -> void:
 	_deco_box_at(root, Vector3(0.03, 0.68, 0.98), Vector3(5.4, 1.03, -3.2), TextureLib.glass(true, true))
 
 	MeshBatcher.merge_static(root)
-	# игрок просыпается на кровати в дальней комнате квартиры
-	spawn_point = center + Vector3(-14.2, 0.9, -4.6)
+	# игрок просыпается на диване в дальней комнате квартиры
+	spawn_point = center + Vector3(-11.16, 0.9, -4.35)
 	home_point = center
 	_landmark("Дорожная, 35 — квартира 2", center, "home")
+
+
+# =====================================================================
+#  Дальняя комната игрока (Дорожная, 35 · кв. 2) — по фотографиям:
+#  стол с надстройкой у западной стены, диван-кровать у восточной,
+#  белый комод с ноутбуком, шторы, коврик, сушилка, круглая люстра.
+# =====================================================================
+
+func _build_home_bedroom(root: Node3D, body: StaticBody3D) -> void:
+	var by := 0.125                       # уровень ламината
+	var partition: Material = TextureLib.plaster(3)
+	var wood_warm: Material = TextureLib.wood(false)
+	var wood_dark: Material = TextureLib.wood(true)
+	var laminate: Material = TextureLib.wood_floor()
+	var plastic: Material = TextureLib.fabric(Color(0.93, 0.93, 0.91))
+	var sofa_orange: Material = TextureLib.fabric(Color(0.74, 0.34, 0.1))
+	var sofa_yellow: Material = TextureLib.fabric(Color(0.87, 0.63, 0.13))
+	var plaid: Material = TextureLib.fabric(Color(0.44, 0.18, 0.38))
+	var linen: Material = TextureLib.fabric(Color(0.9, 0.87, 0.8))
+	var curtain_mat: Material = TextureLib.fabric(Color(0.79, 0.71, 0.58))
+	var curtain_fold: Material = TextureLib.fabric(Color(0.72, 0.64, 0.51))
+	var grey_mat: Material = TextureLib.fabric(Color(0.55, 0.55, 0.53))
+	var pink_mat: Material = TextureLib.fabric(Color(0.93, 0.65, 0.68))
+	var dark_mat: Material = CityDetail.dark_mat()
+	var blue_mat: Material = TextureLib.fabric(Color(0.2, 0.33, 0.62))
+
+	# ---- ламинат поверх бетонного пола ----
+	_deco_box_at(root, Vector3(6.15, 0.02, 5.6), Vector3(-13.72, 0.115, -3.48), laminate)
+
+	# ---- перегородки: восточная с дверным проёмом, южная с нишей ----
+	_solid(body, Vector3(-10.6, 1.55, -4.445), Vector3(0.16, 3.1, 3.69), partition)
+	_solid(body, Vector3(-10.6, 1.55, -1.06), Vector3(0.16, 3.1, 0.76), partition)
+	_solid(body, Vector3(-10.6, 2.7, -2.02), Vector3(0.16, 0.8, 1.16), partition)
+	_solid(body, Vector3(-16.645, 1.55, -0.6), Vector3(0.29, 3.1, 0.16), partition)
+	_solid(body, Vector3(-12.99, 1.55, -0.6), Vector3(4.62, 3.1, 0.16), partition)
+	_solid(body, Vector3(-15.9, 2.6, -0.6), Vector3(1.2, 1.0, 0.16), partition)
+	# ниша второй двери: задняя стенка и полотенце вместо двери
+	_solid(body, Vector3(-15.9, 1.1, -0.3), Vector3(1.3, 2.2, 0.12), partition)
+	_deco_box_at(root, Vector3(1.05, 1.9, 0.05), Vector3(-15.9, 1.15, -0.42), pink_mat)
+
+	# ---- проём в холл: карниз и серая штора сдвинута в сторону ----
+	_deco_box_at(root, Vector3(0.06, 0.05, 1.35), Vector3(-10.6, 2.36, -2.02), TextureLib.metal(true))
+	_deco_box_at(root, Vector3(0.09, 2.0, 0.5), Vector3(-10.6, 1.15, -2.42), grey_mat)
+	for i in range(3):
+		_deco_box_at(root, Vector3(0.11, 2.0, 0.05), Vector3(-10.6, 1.15, -2.62 + float(i) * 0.18),
+			TextureLib.fabric(Color(0.48, 0.48, 0.46)))
+
+	# ---- диван-кровать у восточной стены: здесь игрок просыпается ----
+	var sofa_x := -11.16
+	var sofa_z := -4.25
+	_solid(body, Vector3(sofa_x, by + 0.21, sofa_z), Vector3(0.82, 0.42, 2.3), sofa_orange)
+	_deco_box_at(root, Vector3(0.18, 0.62, 2.3), Vector3(-10.82, by + 0.72, sofa_z), sofa_yellow)
+	_deco_box_at(root, Vector3(0.82, 0.34, 0.2), Vector3(sofa_x, by + 0.62, sofa_z - 1.15), sofa_orange)
+	_deco_box_at(root, Vector3(0.82, 0.34, 0.2), Vector3(sofa_x, by + 0.62, sofa_z + 1.15), sofa_orange)
+	_deco_box_at(root, Vector3(0.74, 0.17, 1.02), Vector3(sofa_x, by + 0.5, sofa_z - 0.55), plaid)
+	_deco_box_at(root, Vector3(0.74, 0.17, 1.02), Vector3(sofa_x, by + 0.5, sofa_z + 0.55), plaid)
+	# подушка в изголовье и сложенное одеяло
+	_deco_box_at(root, Vector3(0.4, 0.34, 0.26), Vector3(sofa_x - 0.06, by + 0.72, sofa_z - 0.98), linen,
+		Vector3(0.12, 0.18, 0.06))
+	_deco_box_at(root, Vector3(0.62, 0.16, 0.52), Vector3(sofa_x - 0.02, by + 0.6, sofa_z + 0.94), linen,
+		Vector3(0.0, 0.06, 0.0))
+	_deco_box_at(root, Vector3(0.5, 0.05, 0.4), Vector3(sofa_x + 0.04, by + 0.62, sofa_z - 0.1), plaid,
+		Vector3(0.0, 0.3, 0.0))
+
+	# ---- белый комод с ноутбуком у южной стены ----
+	_spawn_container(Vector3(150.0 - 12.45, 0.0, 140.0 - 0.98), "apartments", "cabinet")
+	for i in range(5):
+		_deco_box_at(root, Vector3(1.04, 0.2, 0.03), Vector3(-12.45, 0.22 + float(i) * 0.26, -0.76), plastic)
+		_deco_box_at(root, Vector3(0.34, 0.025, 0.035), Vector3(-12.45, 0.22 + float(i) * 0.26, -0.745),
+			TextureLib.metal(false))
+	# розетка и провода к ноутбуку
+	_deco_box_at(root, Vector3(0.26, 0.09, 0.05), Vector3(-11.55, 1.32, -0.705), plastic)
+	for i in range(3):
+		_deco_box_at(root, Vector3(0.018, 0.85 - float(i) * 0.16, 0.018),
+			Vector3(-11.62 + float(i) * 0.09, 0.9 - float(i) * 0.12, -0.7), dark_mat, Vector3(0.1, 0, 0.05))
+
+	# ---- ноутбук на комоде: клик — последние сообщения мамы ----
+	var laptop := _home_prop(root, "laptop", Vector3(-12.45, 1.53, -0.98),
+		{"flag": "home_laptop", "size": Vector3(0.5, 0.3, 0.36)})
+	var lap_visual := Node3D.new()
+	lap_visual.name = "Visual"
+	laptop.add_child(lap_visual)
+	_deco_box_at(lap_visual, Vector3(0.36, 0.022, 0.26), Vector3(0.0, 0.011, 0.0), dark_mat)
+	_deco_box_at(lap_visual, Vector3(0.3, 0.008, 0.19), Vector3(0.0, 0.026, 0.01), TextureLib.fabric(Color(0.16, 0.17, 0.2)))
+	var lid := Node3D.new()
+	lid.name = "Lid"
+	lid.position = Vector3(0.0, 0.02, -0.125)
+	lid.rotation.x = -0.42
+	lap_visual.add_child(lid)
+	_deco_box_at(lid, Vector3(0.36, 0.24, 0.018), Vector3(0.0, 0.12, 0.0), dark_mat)
+	var screen := _deco_box_at(lid, Vector3(0.3, 0.19, 0.008), Vector3(0.0, 0.12, 0.013),
+		TextureLib.emissive(Color(0.45, 0.62, 0.9), 0.6))
+	laptop.screen = screen
+	# мышь рядом
+	_deco_box_at(root, Vector3(0.06, 0.03, 0.1), Vector3(-11.95, 1.55, -1.12), dark_mat)
+	_deco_box_at(root, Vector3(0.02, 0.02, 0.02), Vector3(-11.95, 1.575, -1.12), TextureLib.fabric(Color(0.75, 0.2, 0.2)))
+
+	# ---- стол с надстройкой у западной стены ----
+	_solid(body, Vector3(-16.43, by + 0.62, -4.78), Vector3(0.72, 0.05, 2.55), wood_warm)
+	_deco_box_at(root, Vector3(0.66, 0.62, 0.05), Vector3(-16.43, by + 0.31, -6.02), wood_dark)
+	_deco_box_at(root, Vector3(0.66, 0.62, 0.05), Vector3(-16.43, by + 0.31, -3.54), wood_dark)
+	_deco_box_at(root, Vector3(0.5, 0.6, 0.05), Vector3(-16.5, by + 0.31, -4.78), wood_dark)
+	# надстройка-полка и правая полочка под машинки
+	_deco_box_at(root, Vector3(0.52, 0.045, 2.5), Vector3(-16.5, by + 1.4, -4.78), wood_warm)
+	_deco_box_at(root, Vector3(0.04, 0.34, 0.04), Vector3(-16.28, by + 1.21, -5.95), wood_dark)
+	_deco_box_at(root, Vector3(0.04, 0.34, 0.04), Vector3(-16.28, by + 1.21, -3.6), wood_dark)
+	_deco_box_at(root, Vector3(0.44, 0.04, 0.9), Vector3(-16.52, by + 1.06, -3.2), wood_warm)
+	_deco_box_at(root, Vector3(0.04, 0.3, 0.04), Vector3(-16.32, by + 0.9, -3.6), wood_dark)
+
+	# ---- табурет перед столом ----
+	_solid(body, Vector3(-15.62, by + 0.22, -4.62), Vector3(0.36, 0.06, 0.34), wood_warm)
+	for sxy in [Vector3(-15.78, 0, -4.76), Vector3(-15.46, 0, -4.76), Vector3(-15.78, 0, -4.48), Vector3(-15.46, 0, -4.48)]:
+		_deco_box_at(root, Vector3(0.05, 0.42, 0.05), sxy + Vector3(0, by + 0.21, 0), wood_dark)
+
+	# ---- на столе: принтер, ноутбук, клавиатура, мышь, наушники, книги ----
+	_deco_box_at(root, Vector3(0.44, 0.26, 0.34), Vector3(-16.42, by + 0.78, -3.88), dark_mat)
+	_deco_box_at(root, Vector3(0.3, 0.02, 0.22), Vector3(-16.42, by + 0.92, -3.9), plastic)
+	_deco_box_at(root, Vector3(0.26, 0.01, 0.2), Vector3(-16.42, by + 0.935, -3.9), TextureLib.fabric(Color(0.95, 0.95, 0.94)))
+	for i in range(2):
+		_deco_box_at(root, Vector3(0.05, 0.05, 0.05), Vector3(-16.3 + float(i) * 0.1, by + 0.75, -3.75),
+			TextureLib.fabric(Color(0.8, 0.3, 0.35)))
+	_deco_box_at(root, Vector3(0.34, 0.03, 0.24), Vector3(-16.36, by + 0.66, -5.28), dark_mat)
+	_deco_box_at(root, Vector3(0.3, 0.02, 0.2), Vector3(-16.36, by + 0.68, -5.28), TextureLib.fabric(Color(0.2, 0.21, 0.24)))
+	for i in range(3):
+		_deco_box_at(root, Vector3(0.05, 0.02, 0.05), Vector3(-16.3 + float(i % 2) * 0.09, by + 0.695, -5.34 + float(i / 2) * 0.09),
+			TextureLib.fabric(Color(0.85, 0.4, 0.55)))
+	_deco_box_at(root, Vector3(0.14, 0.025, 0.4), Vector3(-16.16, by + 0.675, -4.3), dark_mat)
+	for i in range(6):
+		_deco_box_at(root, Vector3(0.1, 0.012, 0.03), Vector3(-16.16, by + 0.69, -4.44 + float(i) * 0.056),
+			TextureLib.fabric(Color(0.3, 0.3, 0.33)))
+	_deco_box_at(root, Vector3(0.22, 0.006, 0.26), Vector3(-16.24, by + 0.652, -3.86),
+		TextureLib.fabric(Color(0.55, 0.16, 0.1)))
+	_deco_box_at(root, Vector3(0.07, 0.03, 0.1), Vector3(-16.24, by + 0.66, -3.9), dark_mat)
+	# наушники
+	_deco_box_at(root, Vector3(0.16, 0.03, 0.03), Vector3(-16.2, by + 0.68, -3.5), dark_mat)
+	for side in [-1.0, 1.0]:
+		var cup := MeshInstance3D.new()
+		var cup_mesh := CylinderMesh.new()
+		cup_mesh.top_radius = 0.05
+		cup_mesh.bottom_radius = 0.05
+		cup_mesh.height = 0.05
+		cup_mesh.radial_segments = 8
+		cup.mesh = cup_mesh
+		cup.material_override = dark_mat
+		cup.position = Vector3(-16.2 + side * 0.09, by + 0.665, -3.5)
+		cup.rotation.z = PI * 0.5
+		root.add_child(cup)
+	# книги и зелёный блокнот
+	var book_colors: Array = [Color(0.35, 0.42, 0.55), Color(0.6, 0.3, 0.28), Color(0.45, 0.45, 0.42), Color(0.66, 0.58, 0.42)]
+	for i in range(4):
+		var col: Color = book_colors[i]
+		_deco_box_at(root, Vector3(0.24, 0.05, 0.32), Vector3(-16.5, by + 0.67 + float(i) * 0.048, -5.72),
+			TextureLib.fabric(col), Vector3(0.0, 0.04 * float(i), 0.0))
+	_deco_box_at(root, Vector3(0.22, 0.03, 0.3), Vector3(-16.5, by + 0.88, -5.72),
+		TextureLib.fabric(Color(0.42, 0.66, 0.36)), Vector3(0.0, 0.12, 0.0))
+	# тюбик крема и фигурки на полке
+	_deco_cylinder_at(root, Vector3(-16.55, by + 1.42, -3.95), 0.032, 0.16, plastic)
+	for i in range(2):
+		_deco_box_at(root, Vector3(0.07, 0.11, 0.07), Vector3(-16.5 + float(i) * 0.11, by + 1.48, -3.62), plastic)
+		_deco_box_at(root, Vector3(0.05, 0.05, 0.02), Vector3(-16.5 + float(i) * 0.11, by + 1.52, -3.66), dark_mat)
+	# плашка с синей подсветкой
+	_deco_box_at(root, Vector3(0.16, 0.05, 0.2), Vector3(-16.42, by + 1.44, -4.2),
+		TextureLib.emissive(Color(0.35, 0.55, 1.0), 0.5))
+	var plaque_light := OmniLight3D.new()
+	plaque_light.light_color = Color(0.45, 0.62, 1.0)
+	plaque_light.light_energy = 0.5
+	plaque_light.omni_range = 1.8
+	plaque_light.position = Vector3(-16.3, by + 1.44, -4.2)
+	root.add_child(plaque_light)
+	# геймпад
+	_deco_box_at(root, Vector3(0.06, 0.04, 0.16), Vector3(-16.38, by + 1.43, -4.55), dark_mat)
+	# машинки на правой полочке
+	var car_colors: Array = [Color(0.7, 0.15, 0.12), Color(0.25, 0.4, 0.6), Color(0.85, 0.85, 0.82), Color(0.3, 0.36, 0.24)]
+	for i in range(4):
+		var car_col: Color = car_colors[i]
+		_deco_box_at(root, Vector3(0.1, 0.05, 0.05), Vector3(-16.5, by + 1.11, -3.5 + float(i) * 0.16),
+			TextureLib.fabric(car_col))
+	# голова жирафа и корабль-панда на полке
+	_deco_box_at(root, Vector3(0.19, 0.22, 0.17), Vector3(-16.46, by + 1.55, -4.72),
+		TextureLib.fabric(Color(0.79, 0.6, 0.42)))
+	_deco_box_at(root, Vector3(0.14, 0.1, 0.12), Vector3(-16.32, by + 1.48, -4.72),
+		TextureLib.fabric(Color(0.93, 0.88, 0.74)))
+	for side2 in [-1.0, 1.0]:
+		_deco_box_at(root, Vector3(0.03, 0.06, 0.05), Vector3(-16.46, by + 1.68, -4.72 + side2 * 0.1),
+			TextureLib.fabric(Color(0.72, 0.52, 0.36)))
+
+	# ---- корабль «Панда» на полке: памятный предмет ----
+	var ship := _home_prop(root, "keepsake", Vector3(-16.45, by + 1.47, -5.42),
+		{"flag": "home_ship", "item": "ship_model", "size": Vector3(0.55, 0.75, 0.6)})
+	var ship_visual := Node3D.new()
+	ship_visual.name = "Visual"
+	ship.add_child(ship_visual)
+	_deco_box_at(ship_visual, Vector3(0.16, 0.11, 0.56), Vector3(0.0, 0.05, 0.0), wood_warm)
+	_deco_box_at(ship_visual, Vector3(0.1, 0.06, 0.44), Vector3(0.0, 0.12, 0.0), wood_dark)
+	for i in range(3):
+		_deco_cylinder_at(ship_visual, Vector3(0.0, 0.14, -0.18 + float(i) * 0.18), 0.008, 0.34, wood_dark)
+		_deco_box_at(ship_visual, Vector3(0.015, 0.2, 0.19), Vector3(0.0, 0.29, -0.18 + float(i) * 0.18),
+			TextureLib.fabric(Color(0.93, 0.91, 0.85)))
+
+	# ---- коврик в центре ----
+	_deco_box_at(root, Vector3(2.0, 0.012, 1.45), Vector3(-13.95, by + 0.006, -3.15),
+		TextureLib.fabric(Color(0.52, 0.48, 0.42)))
+	for i in range(4):
+		_deco_box_at(root, Vector3(2.0, 0.014, 0.12), Vector3(-13.95, by + 0.008, -3.72 + float(i) * 0.38),
+			TextureLib.fabric(Color(0.6, 0.56, 0.5)))
+
+	# ---- шторы на обоих окнах: клик — открыть/закрыть ----
+	_home_curtains(root, Vector3(-13.0, by + 1.05, -6.16), 0.0, curtain_mat, curtain_fold)
+	_home_curtains(root, Vector3(-16.6, by + 1.05, -2.4), PI * 0.5, curtain_mat, curtain_fold)
+	InteriorFactory.radiator(root, Vector3(-13.0, by, -6.2), true)
+	InteriorFactory.radiator(root, Vector3(-16.66, by, -2.4), false)
+
+	# ---- круглая люстра: клик — включить/выключить ----
+	var lamp := _home_prop(root, "lamp", Vector3(-13.6, 2.92, -3.4),
+		{"flag": "home_lamp_off", "size": Vector3(0.8, 0.3, 0.8)})
+	var lamp_visual := Node3D.new()
+	lamp_visual.name = "Visual"
+	lamp.add_child(lamp_visual)
+	var disc := MeshInstance3D.new()
+	var disc_mesh := CylinderMesh.new()
+	disc_mesh.top_radius = 0.34
+	disc_mesh.bottom_radius = 0.34
+	disc_mesh.height = 0.1
+	disc_mesh.radial_segments = 16
+	disc.mesh = disc_mesh
+	var disc_mat := StandardMaterial3D.new()
+	disc_mat.albedo_color = Color(0.97, 0.96, 0.93)
+	disc_mat.emission_enabled = true
+	disc_mat.emission = Color(1.0, 0.95, 0.85)
+	disc_mat.emission_energy_multiplier = 1.1
+	disc.material_override = disc_mat
+	lamp_visual.add_child(disc)
+	lamp.shade = disc
+	var lamp_light := OmniLight3D.new()
+	lamp_light.light_color = Color(1.0, 0.93, 0.82)
+	lamp_light.light_energy = 1.15
+	lamp_light.omni_range = 7.5
+	lamp_light.omni_attenuation = 1.2
+	lamp_light.shadow_enabled = true
+	lamp_light.position = Vector3(-13.6, 2.6, -3.4)
+	root.add_child(lamp_light)
+	lamp.light = lamp_light
+
+	# ---- настольная лампа у стола ----
+	var desk_light := OmniLight3D.new()
+	desk_light.light_color = Color(1.0, 0.86, 0.66)
+	desk_light.light_energy = 0.45
+	desk_light.omni_range = 2.6
+	desk_light.position = Vector3(-16.3, by + 1.05, -6.0)
+	root.add_child(desk_light)
+	_deco_cylinder_at(root, Vector3(-16.62, by + 0.65, -6.02), 0.06, 0.03, dark_mat)
+	_deco_box_at(root, Vector3(0.03, 0.34, 0.03), Vector3(-16.62, by + 0.8, -6.0), dark_mat, Vector3(0.2, 0, 0))
+	_deco_box_at(root, Vector3(0.14, 0.1, 0.14), Vector3(-16.5, by + 0.96, -5.86), dark_mat, Vector3(0.0, 0.8, 0.3))
+
+	# ---- чёрно-белый постер на стене у двери ----
+	_deco_box_at(root, Vector3(0.58, 0.74, 0.03), Vector3(-14.35, 1.86, -0.68), dark_mat)
+	_deco_box_at(root, Vector3(0.46, 0.62, 0.015), Vector3(-14.35, 1.86, -0.665),
+		TextureLib.fabric(Color(0.16, 0.16, 0.17)))
+	_deco_box_at(root, Vector3(0.16, 0.34, 0.008), Vector3(-14.4, 1.84, -0.657),
+		TextureLib.fabric(Color(0.72, 0.71, 0.68)))
+	_deco_box_at(root, Vector3(0.09, 0.09, 0.008), Vector3(-14.4, 2.06, -0.655),
+		TextureLib.fabric(Color(0.78, 0.77, 0.74)))
+
+	# ---- сушилка с бельём, таз с одеялом, зеркало, колонка, коробка ----
+	_deco_box_at(root, Vector3(1.1, 0.02, 0.06), Vector3(-15.95, by + 0.95, -1.72), plastic, Vector3(0, 0.22, 0))
+	_deco_box_at(root, Vector3(1.1, 0.02, 0.06), Vector3(-15.95, by + 0.82, -1.72), plastic, Vector3(0, 0.22, 0))
+	for side3 in [-1.0, 1.0]:
+		_deco_box_at(root, Vector3(0.04, 0.92, 0.04), Vector3(-15.95 + side3 * 0.5, by + 0.46, -1.95), plastic,
+			Vector3(0.22, 0, 0))
+		_deco_box_at(root, Vector3(0.04, 0.92, 0.04), Vector3(-15.95 + side3 * 0.5, by + 0.46, -1.5), plastic,
+			Vector3(-0.22, 0, 0))
+	var laundry_colors: Array = [Color(0.85, 0.72, 0.18), Color(0.2, 0.42, 0.3), Color(0.78, 0.28, 0.4), Color(0.85, 0.83, 0.78)]
+	for i in range(4):
+		var lcol: Color = laundry_colors[i]
+		_deco_box_at(root, Vector3(0.26, 0.42, 0.02), Vector3(-16.3 + float(i) * 0.26, by + 0.72, -1.73),
+			TextureLib.fabric(lcol), Vector3(0, 0.22, 0))
+	# таз с пуховым одеялом
+	_deco_cylinder_at(root, Vector3(-14.95, by, -1.18), 0.3, 0.24, pink_mat)
+	_deco_box_at(root, Vector3(0.46, 0.16, 0.46), Vector3(-14.95, by + 0.26, -1.18), linen, Vector3(0, 0.4, 0))
+	# зеркало у окна
+	_deco_box_at(root, Vector3(0.04, 1.7, 0.52), Vector3(-16.72, 1.15, -0.98), TextureLib.glass(false, true))
+	_deco_box_at(root, Vector3(0.03, 1.82, 0.62), Vector3(-16.75, 1.15, -0.98), TextureLib.metal(true))
+	# чёрная колонка и коробка от корабля на полу
+	_deco_box_at(root, Vector3(0.34, 0.4, 0.26), Vector3(-16.35, by + 0.2, -3.3), dark_mat)
+	_deco_box_at(root, Vector3(0.5, 0.05, 0.36), Vector3(-16.0, by + 0.03, -2.55), blue_mat, Vector3(0, 0.3, 0))
+	_deco_box_at(root, Vector3(0.3, 0.004, 0.22), Vector3(-15.55, by + 0.01, -2.35), linen, Vector3(0, 0.15, 0))
+	# рюкзак у комода
+	_spawn_container(Vector3(150.0 - 13.35, 0.02, 140.0 - 1.3), "apartments", "bag")
+	_deco_box_at(root, Vector3(0.16, 0.06, 0.34), Vector3(-13.35, 0.3, -1.3),
+		TextureLib.fabric(Color(0.65, 0.14, 0.16)), Vector3(0, 0, 0.2))
+	# картонная коробка
+	_deco_box_at(root, Vector3(0.44, 0.4, 0.36), Vector3(-11.7, by + 0.2, -1.28),
+		TextureLib.fabric(Color(0.62, 0.5, 0.36)), Vector3(0, 0.4, 0))
+
+
+## Шторы на окно: две створки, карниз, клик — раздвинуть/задёрнуть.
+func _home_curtains(root: Node3D, pos: Vector3, rot_y: float, mat: Material, fold: Material) -> void:
+	var prop := _home_prop(root, "curtains", pos, {"flag": "home_curtains_closed", "size": Vector3(2.3, 1.7, 0.35)})
+	prop.rotation.y = rot_y
+	var visual := Node3D.new()
+	visual.name = "Visual"
+	prop.add_child(visual)
+	_deco_box_at(visual, Vector3(2.7, 0.05, 0.06), Vector3(0.0, 1.2, -0.03), TextureLib.metal(true))
+	var panels: Array = []
+	for side in [-1.0, 1.0]:
+		var panel := Node3D.new()
+		panel.name = "Panel"
+		prop.add_child(panel)
+		_deco_box_at(panel, Vector3(0.8, 2.05, 0.06), Vector3.ZERO, mat)
+		for i in range(3):
+			_deco_box_at(panel, Vector3(0.07, 2.05, 0.07), Vector3(-0.26 + float(i) * 0.26, 0.0, 0.01), fold)
+		panels.append({
+			"node": panel,
+			"open": Vector3(side * 1.12, 0.0, 0.0),
+			"closed": Vector3(side * 0.34, 0.0, 0.0),
+		})
+	prop.panels = panels
+
+
+## Интерактивная вещь в комнате (люстра, шторы, ноутбук, корабль).
+func _home_prop(parent: Node3D, kind: String, pos: Vector3, payload: Dictionary) -> HomeProp:
+	var prop := HomeProp.new()
+	prop.name = "Prop_%s" % kind
+	prop.kind = kind
+	prop.payload = payload
+	prop.position = pos
+	parent.add_child(prop)
+	return prop
 
 
 # =====================================================================
