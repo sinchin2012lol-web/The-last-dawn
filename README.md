@@ -311,8 +311,10 @@ SSAO + SSIL + SSR, четырёхкаскадные мягкие тени от �
 друзья по нику и полноэкранный режим по F11.
 
 **Скачать готовую игру:** [Releases](https://github.com/sinchin2012lol-web/The-last-dawn/releases/latest) —
-`BLOXTOPIA-*-win64.exe` (один файл, без Node.js) или `BLOXTOPIA-*-win64.zip`
-с `BLOXTOPIA.exe`, `ИГРАТЬ.bat` и инструкцией внутри.
+скачай `BLOXTOPIA-Windows.exe` и запусти: это один файл, внутри уже вся игра,
+Node.js не нужен, окно открывается как у обычного приложения. Рядом лежит
+`BLOXTOPIA-Windows.zip` (то же папкой, с `ИГРАТЬ.bat`) и `bloxtopia-source.zip`
+(только исходники для разработчиков — это не игра).
 
 ```bash
 cd bloxtopia

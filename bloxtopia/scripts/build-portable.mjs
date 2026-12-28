@@ -1,5 +1,5 @@
 /**
- * Портативный архив для Windows: внутри сам BLOXTOPIA.exe, PLAY.bat и инструкция.
+ * Портативный архив для Windows: внутри сам BLOXTOPIA.exe, ИГРАТЬ.bat и инструкция.
  * Собирается после build:exe, поэтому .exe должен уже лежать в dist/.
  */
 import { ZipArchive } from 'archiver';
@@ -10,14 +10,14 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const dist = path.join(root, 'dist');
-const exeName = process.env.EXE_NAME || `BLOXTOPIA-${pkg.version}-win64.exe`;
+const exeName = process.env.EXE_NAME || 'BLOXTOPIA-Windows.exe';
 const exe = path.join(dist, exeName);
 if (!fs.existsSync(exe)) {
   console.error(`Нет ${path.relative(root, exe)} — сначала собери .exe (npm run build:exe).`);
   process.exit(1);
 }
 
-const out = path.join(dist, `BLOXTOPIA-${pkg.version}-win64.zip`);
+const out = path.join(dist, process.env.ZIP_NAME || 'BLOXTOPIA-Windows.zip');
 if (fs.existsSync(out)) fs.rmSync(out);
 
 const archive = new ZipArchive({ zlib: { level: 9 } });

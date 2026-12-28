@@ -6,11 +6,11 @@ on:
       tag:
         description: Тег релиза (создастся, если его нет)
         required: true
-        default: bloxtopia-v1.1.0
+        default: bloxtopia-v1.1.1
       version:
         description: Версия BLOXTOPIA (для имён файлов)
         required: true
-        default: 1.1.0
+        default: 1.1.1
       node_version:
         description: Версия Node.js для сборки .exe
         required: true
@@ -52,7 +52,7 @@ jobs:
           node scripts/build-exe.mjs \
             --node "/tmp/nodewin/node-v${NODEVER}-win-x64/node.exe" \
             --gen "$(command -v node)" \
-            --out "dist/BLOXTOPIA-${VER}-win64.exe"
+            --out "dist/BLOXTOPIA-Windows.exe"
 
       - name: Портативный .zip с игрой
         working-directory: bloxtopia
@@ -60,7 +60,7 @@ jobs:
           VER: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          EXE_NAME="BLOXTOPIA-${VER}-win64.exe" node scripts/build-portable.mjs
+          EXE_NAME="BLOXTOPIA-Windows.exe" node scripts/build-portable.mjs
 
       - name: Архив исходников
         working-directory: bloxtopia
@@ -78,7 +78,7 @@ jobs:
             echo '## Контрольные суммы (SHA-256)'
             echo
             echo '```'
-            (cd dist && sha256sum "BLOXTOPIA-${VER}-win64.exe" "BLOXTOPIA-${VER}-win64.zip" "bloxtopia-${VER}-source.zip")
+            (cd dist && sha256sum "BLOXTOPIA-Windows.exe" "BLOXTOPIA-Windows.zip" "bloxtopia-source.zip")
             echo '```'
           } > notes.md
           cat notes.md
@@ -91,7 +91,7 @@ jobs:
         working-directory: bloxtopia
         run: |
           set -euo pipefail
-          FILES=("dist/BLOXTOPIA-${VER}-win64.exe" "dist/BLOXTOPIA-${VER}-win64.zip" "dist/bloxtopia-${VER}-source.zip")
+          FILES=("dist/BLOXTOPIA-Windows.exe" "dist/BLOXTOPIA-Windows.zip" "dist/bloxtopia-source.zip")
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber
             gh release edit "$TAG" --title "BLOXTOPIA ${VER} — онлайн-обби и платформа" --notes-file notes.md

@@ -6,13 +6,33 @@ import { WebSocketServer } from 'ws';
 import * as store from './store.js';
 import { Hub } from './rooms.js';
 import { handleApi } from './api.js';
-import { assetRoot, isPackaged } from './runtime.js';
+import { assetRoot, dataDir, isPackaged } from './runtime.js';
+import { openAppWindow } from './desktop.js';
 
 const ROOT = assetRoot();
 const PUBLIC = path.join(ROOT, 'public');
 const SHARED = path.join(ROOT, 'shared');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
+
+// Если что-то сломалось при запуске, окно консоли не должно молча закрыться.
+function fatal(err) {
+  const text = `BLOXTOPIA не смогла запуститься.\n\n${(err && (err.stack || err.message)) || err}\n`;
+  console.error(text);
+  try {
+    fs.writeFileSync(path.join(dataDir(), 'BLOXTOPIA-ошибка.txt'), text);
+  } catch {}
+  console.error('Нажми Enter, чтобы закрыть это окно (или закрой его крестиком).');
+  try {
+    process.stdin.resume();
+    process.stdin.once('data', () => process.exit(1));
+    setTimeout(() => process.exit(1), 300000);
+  } catch {
+    process.exit(1);
+  }
+}
+process.on('uncaughtException', fatal);
+process.on('unhandledRejection', fatal);
 
 store.load();
 const hub = new Hub();
@@ -279,17 +299,45 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
-server.listen(PORT, HOST, () => {
-  const url = `http://localhost:${server.address().port}`;
-  console.log(`BLOXTOPIA запущена: ${url}`);
-  // В собранном .exe сразу открываем браузер, чтобы не искать адрес вручную.
-  if (isPackaged && process.env.BLOX_NO_BROWSER !== '1') {
-    const cmd = process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`;
-    import('node:child_process')
-      .then(({ exec }) => exec(cmd, () => {}))
-      .catch(() => {});
+// Второй запуск .exe не поднимает ещё один сервер, а просто открывает окно игры.
+async function findRunning() {
+  for (let p = PORT; p <= PORT + 5; p += 1) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${p}/api/health`, { signal: AbortSignal.timeout(400) });
+      if (!res.ok) continue;
+      const info = await res.json();
+      if (info && info.ok) return `http://localhost:${p}`;
+    } catch {}
   }
-});
+  return null;
+}
+
+async function start() {
+  if (isPackaged && process.env.BLOX_NO_BROWSER !== '1') {
+    const running = await findRunning();
+    if (running) {
+      console.log(`BLOXTOPIA уже запущена: ${running}`);
+      console.log('Открываю окно игры. Это окно консоли можно закрыть.');
+      openAppWindow(running);
+      setTimeout(() => process.exit(0), 800);
+      return;
+    }
+  }
+
+  server.listen(PORT, HOST, () => {
+  const url = `http://localhost:${server.address().port}`;
+  console.log('');
+  console.log('  BLOXTOPIA запущена!');
+  console.log(`  Адрес: ${url}`);
+  console.log('');
+  console.log('  Не закрывай это окно, пока играешь: в нём работает сервер.');
+  console.log('  Окно игры откроется автоматически (если нет — открой адрес выше в браузере).');
+  console.log('');
+    if (isPackaged || process.env.BLOX_OPEN === '1') openAppWindow(url);
+  });
+}
+
+start();
 
 process.on('SIGINT', () => {
   store.flush();

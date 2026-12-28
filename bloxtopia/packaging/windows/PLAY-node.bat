@@ -1,4 +1,4 @@
 @echo off
-rem ╨Ч╨░╨┐╤Г╤Б╨║ ╨╕╨│╤А╤Л ╨╕╨╖ ╨╕╤Б╤Е╨╛╨┤╨╜╨╕╨║╨╛╨▓ (╨╜╤Г╨╢╨╡╨╜ Node.js 20+)
+rem Запуск BLOXTOPIA из исходников (нужен Node.js 20+)
 cd /d "%~dp0"
 call start.bat
