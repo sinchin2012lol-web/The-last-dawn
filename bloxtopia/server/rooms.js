@@ -113,6 +113,17 @@ export class Hub {
     return [...this.rooms.values()].filter((r) => r.placeId === placeId);
   }
 
+  /** Карта userId → { placeId, room } для игроков, которые сейчас в мире. */
+  onlineUsers() {
+    const map = new Map();
+    for (const room of this.rooms.values()) {
+      for (const player of room.players.values()) {
+        if (player.user) map.set(player.user.id, { placeId: room.placeId, room: room.name });
+      }
+    }
+    return map;
+  }
+
   onlineCount(placeId) {
     return this.roomsFor(placeId).reduce((sum, r) => sum + r.size, 0);
   }

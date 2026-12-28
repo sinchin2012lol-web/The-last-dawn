@@ -54,6 +54,7 @@ export async function render({ id }) {
               <div class="key-row"><kbd>Мышь</kbd><span>камера (клик — захват мыши)</span></div>
               <div class="key-row"><kbd>Shift</kbd><span>бег</span></div>
               <div class="key-row"><kbd>Enter</kbd><span>чат</span></div>
+              <div class="key-row"><kbd>F11</kbd><span>игра на весь экран</span></div>
               <div class="key-row"><kbd>Esc</kbd><span>выйти из игры</span></div>
             </div>
           </div>

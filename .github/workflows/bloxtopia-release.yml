@@ -6,7 +6,11 @@ on:
       tag:
         description: Тег релиза (создастся, если его нет)
         required: true
-        default: bloxtopia-v1.0.0
+        default: bloxtopia-v1.1.0
+      version:
+        description: Версия BLOXTOPIA (для имён файлов)
+        required: true
+        default: 1.1.0
       node_version:
         description: Версия Node.js для сборки .exe
         required: true
@@ -38,19 +42,34 @@ jobs:
           unzip -q -o /tmp/node-win.zip -d /tmp/nodewin
           test -f "/tmp/nodewin/node-v${VER}-win-x64/node.exe"
 
-      - name: Сборка .exe и .zip
+      - name: Сборка .exe
         working-directory: bloxtopia
+        env:
+          VER: ${{ inputs.version }}
+          NODEVER: ${{ inputs.node_version }}
         run: |
           set -euo pipefail
-          VER="${{ inputs.node_version }}"
           node scripts/build-exe.mjs \
-            --node "/tmp/nodewin/node-v${VER}-win-x64/node.exe" \
+            --node "/tmp/nodewin/node-v${NODEVER}-win-x64/node.exe" \
             --gen "$(command -v node)" \
-            --out dist/BLOXTOPIA-1.0.0-win64.exe
-          npm run build:zip
+            --out "dist/BLOXTOPIA-${VER}-win64.exe"
+
+      - name: Портативный .zip с игрой
+        working-directory: bloxtopia
+        env:
+          VER: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          EXE_NAME="BLOXTOPIA-${VER}-win64.exe" node scripts/build-portable.mjs
+
+      - name: Архив исходников
+        working-directory: bloxtopia
+        run: npm run build:zip
 
       - name: Заметки и контрольные суммы
         working-directory: bloxtopia
+        env:
+          VER: ${{ inputs.version }}
         run: |
           set -euo pipefail
           {
@@ -59,7 +78,7 @@ jobs:
             echo '## Контрольные суммы (SHA-256)'
             echo
             echo '```'
-            (cd dist && sha256sum BLOXTOPIA-1.0.0-win64.exe bloxtopia-1.0.0-source.zip)
+            (cd dist && sha256sum "BLOXTOPIA-${VER}-win64.exe" "BLOXTOPIA-${VER}-win64.zip" "bloxtopia-${VER}-source.zip")
             echo '```'
           } > notes.md
           cat notes.md
@@ -68,17 +87,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag }}
+          VER: ${{ inputs.version }}
         working-directory: bloxtopia
         run: |
           set -euo pipefail
+          FILES=("dist/BLOXTOPIA-${VER}-win64.exe" "dist/BLOXTOPIA-${VER}-win64.zip" "dist/bloxtopia-${VER}-source.zip")
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/BLOXTOPIA-1.0.0-win64.exe dist/bloxtopia-1.0.0-source.zip --clobber
-            gh release edit "$TAG" --notes-file notes.md
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+            gh release edit "$TAG" --title "BLOXTOPIA ${VER} — онлайн-обби и платформа" --notes-file notes.md
           else
             gh release create "$TAG" \
               --target "$GITHUB_SHA" \
-              --title "BLOXTOPIA 1.0.0 — онлайн-обби и платформа" \
+              --title "BLOXTOPIA ${VER} — онлайн-обби и платформа" \
               --notes-file notes.md \
-              dist/BLOXTOPIA-1.0.0-win64.exe dist/bloxtopia-1.0.0-source.zip
+              "${FILES[@]}"
           fi
           gh release view "$TAG" --json url,assets -q '"\(.url)"'
