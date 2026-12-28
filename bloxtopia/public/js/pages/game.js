@@ -1,0 +1,93 @@
+import { api } from '../api.js';
+import { esc, fmtNum, fmtMs, gameCard, section, icons, diffClass } from '../ui.js';
+
+export async function render({ id }) {
+  const data = await api.place(id);
+  const p = data.place;
+  const t = data.trajectory;
+  const best = data.bestTimes || [];
+  const rooms = data.rooms?.length ? data.rooms : [{ name: 'Сервер 1', players: 0, max: 12 }];
+
+  const bestRows = best.length
+    ? best
+        .map(
+          (b, i) => `<div class="best-row"><span class="place">${i + 1}</span><a class="name" href="#/profile/${encodeURIComponent(b.name)}">${esc(b.name)}</a><span class="time">${fmtMs(b.ms)}</span></div>`
+        )
+        .join('')
+    : `<div style="font-size:13.5px;color:#6d7380;line-height:1.5">Рекордов пока нет. Пройди первым и оставь своё время в таблице.</div>`;
+
+  return {
+    title: p.title,
+    html: `<div class="container page">
+      <a href="#/discover" style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:#6d7380;margin-bottom:14px">${icons.back} Весь каталог</a>
+      <div class="game-hero">
+        <img src="/api/thumb/${esc(p.id)}.svg?w=1600&h=620" alt="${esc(p.title)}">
+        <div class="inner">
+          <div>
+            <h1>${esc(p.title)}</h1>
+            <div class="by">от <b>${esc(p.creator)}</b> · ${esc(p.genre)} · <span class="diff ${diffClass(p.difficulty)}" style="color:inherit;opacity:.9">${esc(p.difficulty)}</span></div>
+          </div>
+          <div class="hero-actions">
+            <a class="btn lg light" href="#/play/${esc(p.id)}">${icons.play} Играть</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-body">
+        <div>
+          <div class="panel">
+            <h2>Об игре</h2>
+            <p class="prose">${esc(p.desc)}</p>
+            <div class="stat-grid">
+              <div class="stat-box"><div class="k">Платформы</div><div class="v">${fmtNum(t.platforms)}</div></div>
+              <div class="stat-box"><div class="k">Монеты</div><div class="v">${fmtNum(t.coins)}</div></div>
+              <div class="stat-box"><div class="k">Чекпоинты</div><div class="v">${fmtNum(t.checkpoints)}</div></div>
+              <div class="stat-box"><div class="k">Высота</div><div class="v">${fmtNum(t.height)} м</div></div>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:18px">
+            <h2>Управление</h2>
+            <div class="keys">
+              <div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>движение</span></div>
+              <div class="key-row"><kbd>Пробел</kbd><span>прыжок</span></div>
+              <div class="key-row"><kbd>Мышь</kbd><span>камера (клик — захват мыши)</span></div>
+              <div class="key-row"><kbd>Shift</kbd><span>бег</span></div>
+              <div class="key-row"><kbd>Enter</kbd><span>чат</span></div>
+              <div class="key-row"><kbd>Esc</kbd><span>выйти из игры</span></div>
+            </div>
+          </div>
+
+          <section class="section" style="margin-top:26px">
+            ${section('Похожие миры', '#/discover', 'Все игры')}
+            <div class="rail">${data.related.map(gameCard).join('')}</div>
+          </section>
+        </div>
+
+        <aside class="play-panel">
+          <div class="panel">
+            <button class="btn dark lg" data-play="${esc(p.id)}" style="width:100%">${icons.play} Играть</button>
+            <div class="online-line" style="margin-top:12px"><span class="live-dot"></span><span>${fmtNum(p.online)} игроков в игре</span></div>
+            <h2 style="margin:18px 0 10px">Серверы</h2>
+            <div class="server-list">
+              ${rooms
+                .map(
+                  (r) => `<div class="server-item"><span><b>${esc(r.name)}</b></span><span style="display:flex;align-items:center;gap:10px;color:#6d7380">${r.players}/${r.max}<a class="btn sm dark" href="#/play/${esc(p.id)}">Играть</a></span></div>`
+                )
+                .join('')}
+            </div>
+            <div style="font-size:12px;color:#8a909c;margin-top:10px">Сервер выбирается автоматически: заходишь туда, где есть свободные места.</div>
+          </div>
+
+          <div class="panel">
+            <h2>Лучшее время</h2>
+            <div class="best">${bestRows}</div>
+          </div>
+        </aside>
+      </div>
+    </div>`,
+    mount(root) {
+      root.querySelectorAll('[data-play]').forEach((btn) => btn.addEventListener('click', () => (location.hash = `#/play/${p.id}`)));
+    }
+  };
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>BLOXTOPIA — блочные миры, где ты прыгаешь с друзьями</title>
+    <meta name="description" content="BLOXTOPIA — мини-платформа в духе Roblox: каталог блочных миров, редактор аватара и онлайн-обби с живыми игроками." />
+    <meta name="theme-color" content="#16181d" />
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/app.css" />
+    <link rel="preconnect" href="/" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <div style="display: grid; place-items: center; min-height: 100vh; font-family: 'Segoe UI', system-ui, sans-serif">
+        <div style="text-align: center">
+          <div style="width: 46px; height: 46px; margin: 0 auto 14px; border-radius: 50%; border: 4px solid #e9ecf1; border-top-color: #16181d; animation: bootspin .9s linear infinite"></div>
+          <div style="font-weight: 800; letter-spacing: -0.02em">BLOXTOPIA</div>
+        </div>
+      </div>
+    </div>
+    <div id="toast-root"></div>
+    <style>
+      @keyframes bootspin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+    <script type="module" src="/js/main.js"></script>
+  </body>
+</html>

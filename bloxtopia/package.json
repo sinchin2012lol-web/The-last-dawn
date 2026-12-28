@@ -1,0 +1,35 @@
+{
+  "name": "bloxtopia",
+  "version": "1.0.0",
+  "description": "BLOXTOPIA — мини-платформа в духе Roblox: каталог миров, редактор аватара, онлайн-обби на three.js",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "build:server": "node scripts/build-server.mjs",
+    "build:exe": "node scripts/build-exe.mjs",
+    "build:zip": "node scripts/build-zip.mjs"
+  },
+  "keywords": [
+    "roblox",
+    "threejs",
+    "multiplayer",
+    "obby",
+    "webgl"
+  ],
+  "author": "",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "three": "^0.170.0",
+    "ws": "^8.18.0"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6"
+  }
+}
