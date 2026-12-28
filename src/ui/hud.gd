@@ -18,6 +18,9 @@ var weather_label: Label
 var location_label: Label
 var gear_label: Label
 var objective_label: Label
+var mission_panel: PanelContainer
+var mission_title: Label
+var _mission_tween: Tween
 var message_box: VBoxContainer
 var prompt_label: Label
 var search_bar: ProgressBar
@@ -45,6 +48,8 @@ func _ready() -> void:
 	GameState.damage_taken.connect(_on_damage)
 	if GameState.objective != "":
 		objective_label.text = GameState.objective
+	if mission_panel != null:
+		mission_panel.visible = GameState.objective != ""
 	_update_gear()
 
 
@@ -129,11 +134,20 @@ func _build() -> void:
 	gear_label = UITheme.label("", 15, UITheme.ACCENT)
 	gear_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	info_box.add_child(gear_label)
+	# панель задания в углу: заголовок + текст миссии
+	mission_panel = _panel(right, Vector2(320, 0))
+	var mission_box := VBoxContainer.new()
+	mission_box.add_theme_constant_override("separation", 2)
+	mission_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mission_panel.add_child(mission_box)
+	mission_title = UITheme.label("ЗАДАНИЕ", 12, UITheme.ACCENT)
+	mission_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	mission_box.add_child(mission_title)
 	objective_label = UITheme.wrap_label("", 15, UITheme.WARN)
 	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	objective_label.custom_minimum_size = Vector2(300, 0)
-	info_box.add_child(UITheme.spacer(4))
-	info_box.add_child(objective_label)
+	mission_box.add_child(objective_label)
+	mission_panel.visible = false
 
 	var flex := Control.new()
 	flex.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -313,6 +327,8 @@ func _process(delta: float) -> void:
 	if world != null:
 		location_label.text = world.district_name_at(player.global_position)
 	objective_label.text = GameState.objective
+	if mission_panel != null:
+		mission_panel.visible = GameState.objective != ""
 	_update_gear()
 
 	# подсказка взаимодействия
@@ -417,6 +433,25 @@ func _on_message(text: String, kind: String) -> void:
 
 func _on_objective(text: String) -> void:
 	objective_label.text = text
+	if mission_panel != null:
+		mission_panel.visible = text != ""
+	if text != "":
+		_pulse_mission()
+
+
+## Новое задание подсвечивается и мягко проявляется в углу.
+func _pulse_mission() -> void:
+	if mission_panel == null:
+		return
+	if _mission_tween != null and _mission_tween.is_valid():
+		_mission_tween.kill()
+	mission_panel.modulate = Color(1.5, 1.4, 1.1, 0.0)
+	SFX.play("pickup", -17.0, 1.3)
+	_mission_tween = create_tween()
+	_mission_tween.set_parallel(true)
+	_mission_tween.set_trans(Tween.TRANS_SINE)
+	_mission_tween.set_ease(Tween.EASE_OUT)
+	_mission_tween.tween_property(mission_panel, "modulate", Color(1, 1, 1, 1), 0.7)
 	day_banner.text = text
 	_banner_timer = 4.0
 	day_banner.modulate.a = 1.0

@@ -19,6 +19,8 @@ var inventory_ui: InventoryUI
 var shelter_ui: ShelterUI
 var map_ui: MapUI
 
+var missions: MissionSystem
+var screen_fx: ScreenFX
 var day_night: DayNight
 var weather: WeatherSystem
 var events: EventSystem
@@ -44,7 +46,7 @@ func _ready() -> void:
 	_connect_signals()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_write_startup_log()
-	print("«Последний рассвет» 0.4.1 — главное меню готово")
+	print("«Последний рассвет» 0.5.0 — главное меню готово")
 	if _smoke_requested():
 		smoke_mode = true
 		call_deferred("_run_smoke_test")
@@ -107,19 +109,19 @@ func _setup_environment() -> void:
 	env.ambient_light_energy = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.1
-	env.tonemap_white = 4.6
+	env.tonemap_exposure = 0.92
+	env.tonemap_white = 5.4
 
 	env.glow_enabled = true
-	env.glow_intensity = 0.75
+	env.glow_intensity = 0.55
 	env.glow_strength = 1.0
-	env.glow_bloom = 0.12
-	env.glow_hdr_threshold = 0.9
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 1.05
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 
 	env.ssao_enabled = true
-	env.ssao_radius = 1.4
-	env.ssao_intensity = 2.6
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 3.0
 	env.ssao_power = 1.7
 	env.ssao_detail = 0.85
 	env.ssao_horizon = 0.06
@@ -141,7 +143,7 @@ func _setup_environment() -> void:
 
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.0034
+	env.fog_density = 0.0042
 	env.fog_light_color = Color(0.52, 0.53, 0.56)
 	env.fog_light_energy = 0.7
 	env.fog_sun_scatter = 0.35
@@ -151,7 +153,7 @@ func _setup_environment() -> void:
 	env.fog_height_density = 0.02
 
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.014
+	env.volumetric_fog_density = 0.019
 	env.volumetric_fog_albedo = Color(0.82, 0.84, 0.88)
 	env.volumetric_fog_emission = Color(0.02, 0.025, 0.03)
 	env.volumetric_fog_gi_inject = 0.4
@@ -160,9 +162,9 @@ func _setup_environment() -> void:
 	env.volumetric_fog_ambient_inject = 0.35
 
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 1.02
-	env.adjustment_contrast = 1.13
-	env.adjustment_saturation = 1.0
+	env.adjustment_brightness = 0.94
+	env.adjustment_contrast = 1.17
+	env.adjustment_saturation = 0.92
 
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -204,16 +206,20 @@ func apply_graphics_quality() -> void:
 	var quality := GameState.graphics_quality
 	var vp := get_viewport()
 	if vp != null:
+		vp.use_debanding = true
 		match quality:
 			0:
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+				vp.use_taa = false
 			1:
 				vp.msaa_3d = Viewport.MSAA_2X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+				vp.use_taa = false
 			_:
 				vp.msaa_3d = Viewport.MSAA_4X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+				vp.use_taa = true
 	if env == null:
 		return
 	env.ssao_enabled = quality > 0
@@ -223,6 +229,11 @@ func apply_graphics_quality() -> void:
 	env.volumetric_fog_enabled = quality > 1
 	env.volumetric_fog_density = 0.016 if quality > 1 else 0.0
 	env.adjustment_enabled = true
+	env.ssao_radius = 1.35 if quality < 2 else 1.2
+	env.fog_density = 0.0036 if quality < 2 else 0.0042
+	env.volumetric_fog_length = 70.0 if quality < 2 else 110.0
+	if screen_fx != null:
+		screen_fx.apply_quality(quality)
 	if sun != null:
 		sun.shadow_enabled = quality > 0
 		sun.directional_shadow_max_distance = 220.0 if quality > 1 else 110.0
@@ -247,8 +258,17 @@ func _setup_systems() -> void:
 	story.name = "Story"
 	add_child(story)
 
+	missions = MissionSystem.new()
+	missions.name = "Missions"
+	missions.add_to_group("missions")
+	add_child(missions)
+
 
 func _setup_ui() -> void:
+	screen_fx = ScreenFX.new()
+	screen_fx.name = "ScreenFX"
+	add_child(screen_fx)
+
 	ui_layer = CanvasLayer.new()
 	ui_layer.name = "UI"
 	ui_layer.layer = 10
@@ -308,8 +328,7 @@ func _start_new_game(difficulty: String) -> void:
 	GameState.save_settings()
 	_build_world()
 	_enter_game()
-	GameState.msg("Ты дома. Пока ещё дома.", "story")
-	GameState.msg("Фонарик уже горит в руке. F — выключить, батарейки в рюкзаке.", "info")
+	GameState.msg("Дорожная, 35. Первый этаж, квартира 2. Ты дома. Пока ещё дома.", "story")
 
 
 func _continue_game() -> void:
@@ -320,6 +339,7 @@ func _continue_game() -> void:
 	player.teleport(GameState.saved_player_pos)
 	_enter_game()
 	story.restore_stage()
+	missions.restore()
 	GameState.msg("Ты возвращаешься туда, где остановился.", "story")
 
 
@@ -359,6 +379,7 @@ func _build_world() -> void:
 	weather.setup(player)
 	events.setup(self, player, world)
 	story.setup(self, player, world)
+	missions.setup(self, player, world)
 
 	hud.setup(player, world)
 	map_ui.setup(player, world)
@@ -412,6 +433,57 @@ func _probe_performance() -> void:
 		GameState.msg("Для плавности включена графика «%s». Вернуть можно в настройках." % String(names[target]), "info")
 
 
+## Первые секунды игры: темнота, свет возвращается, мальчик встаёт с кровати
+## и только потом в углу появляется первое задание.
+func _begin_wakeup() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	player.set_control(false)
+	player.set_pitch(26.0)
+	player.set_sleep_pose(1.0)
+	if screen_fx != null:
+		screen_fx.visible = true
+		screen_fx.set_fade(1.0)
+		screen_fx.set_blur(1.0)
+	await get_tree().create_timer(0.6).timeout
+	if screen_fx != null:
+		screen_fx.fade_to(0.0, 2.0)
+		screen_fx.blur_to(0.0, 1.8)
+	SFX.play("breath_hurt", -13.0, 0.85)
+	await get_tree().create_timer(2.05).timeout
+	# встаёт с кровати
+	var stand := create_tween()
+	stand.set_parallel(true)
+	stand.set_trans(Tween.TRANS_SINE)
+	stand.set_ease(Tween.EASE_OUT)
+	stand.tween_method(_set_player_sleep_pose, 1.0, 0.0, 1.0)
+	stand.tween_method(_set_player_pitch, 26.0, -4.0, 1.0)
+	await get_tree().create_timer(0.55).timeout
+	SFX.play("step_wood_1", -9.0, 0.9)
+	await get_tree().create_timer(0.6).timeout
+	missions.begin_first()
+	await get_tree().create_timer(0.7).timeout
+	if player != null and is_instance_valid(player):
+		player.set_control(true)
+		GameState.save_game(player.global_position)
+
+
+func _set_player_sleep_pose(value: float) -> void:
+	if player != null and is_instance_valid(player):
+		player.set_sleep_pose(value)
+
+
+func _set_player_pitch(value: float) -> void:
+	if player != null and is_instance_valid(player):
+		player.set_pitch(value)
+
+
+## Домашние дела сделаны: включается основная линия (вода, еда, собака, радио).
+func on_home_missions_done() -> void:
+	story.begin_quiet()
+	GameState.set_objective("Найти воду и еду — без них из дома далеко не уйти")
+
+
 func _enter_game() -> void:
 	apply_graphics_quality()
 	if player != null and is_instance_valid(player) and player.camera != null:
@@ -425,8 +497,16 @@ func _enter_game() -> void:
 	if player != null:
 		player.set_control(true)
 	day_night.update()
-	if not smoke_mode and not bool(GameState.flag("intro_seen")):
-		story.start()
+	if screen_fx != null:
+		screen_fx.visible = true
+		screen_fx.apply_quality(GameState.graphics_quality)
+		screen_fx.set_fade(0.0)
+		screen_fx.set_blur(0.0)
+	if not bool(GameState.flag("home_started")):
+		missions.reset()
+		missions.start()
+		if not smoke_mode:
+			_begin_wakeup()
 	_probe_performance()
 
 
@@ -616,6 +696,8 @@ func _reload_saved_game() -> void:
 func _to_main_menu() -> void:
 	modal = ""
 	screen = Screen.MENU
+	if screen_fx != null:
+		screen_fx.visible = false
 	get_tree().paused = false
 	dialog.close()
 	inventory_ui.visible = false
@@ -777,6 +859,59 @@ func _run_smoke_test() -> void:
 		dialog.pick(0)
 	await get_tree().create_timer(0.3).timeout
 	print("SMOKE: после диалога modal='%s' пауза=%s" % [modal, str(get_tree().paused)])
+
+	# 1.1 домашние задания: записка мамы, инструмент в подвале, окна
+	missions.reset()
+	missions.start()
+	missions.begin_first()
+	print("SMOKE: графика: качество=%d, экспозиция=%.2f, яркость=%.2f" % [
+		GameState.graphics_quality, env.tonemap_exposure, env.adjustment_brightness])
+	print("SMOKE: миссия 1: '%s', спавн=%s" % [GameState.objective, str(world.spawn_point.snapped(Vector3(0.1, 0.1, 0.1)))])
+	var note_obj: QuestObject = null
+	var supplies: Array = []
+	var windows: Array = []
+	for node in get_tree().get_nodes_in_group("quest_objects"):
+		var q := node as QuestObject
+		if q == null:
+			continue
+		match q.kind:
+			"note":
+				note_obj = q
+			"supply":
+				supplies.append(q)
+			"window":
+				windows.append(q)
+	print("SMOKE: предметы сюжета: записка=%s, инструмент=%d, окна=%d" % [
+		str(note_obj != null), supplies.size(), windows.size()])
+
+	if note_obj != null:
+		note_obj.on_click(player)
+		await get_tree().create_timer(0.35).timeout
+		print("SMOKE: записка открыта=%s" % str(dialog.is_open))
+		if dialog.is_open:
+			dialog.pick(0)
+		await get_tree().create_timer(0.3).timeout
+	print("SMOKE: миссия 2: '%s'" % GameState.objective)
+
+	for q in supplies:
+		q.on_click(player)
+	await get_tree().create_timer(0.2).timeout
+	print("SMOKE: инструмент: доски=%s молоток=%s гвозди=%d" % [
+		str(GameState.has_item("boards")), str(GameState.has_item("hammer")), GameState.item_count("nails")])
+
+	player.teleport(Vector3(150.0, 0.9, 140.0))
+	await get_tree().create_timer(0.35).timeout
+	var boarded := 0
+	for q in windows:
+		if q.on_click(player):
+			boarded += 1
+	await get_tree().create_timer(0.35).timeout
+	print("SMOKE: миссия 3: заколочено окон=%d из %d, стадия=%d, задание='%s'" % [
+		boarded, windows.size(), missions.stage, GameState.objective])
+
+	player.teleport(Vector3(150.0, 0.9, 172.0))
+	await get_tree().create_timer(0.45).timeout
+	print("SMOKE: выход во двор: стадия=%d, задание='%s'" % [missions.stage, GameState.objective])
 
 	# 2. обыскать тайник
 	var container: LootNode = world.nearest_container(player.global_position, 900.0)

@@ -9,7 +9,7 @@
 которая может стать единственным другом — или погибнуть, если её не покормить.
 
 **Движок:** Godot 4.4 · **Платформа:** Windows 10/11 (x86_64) · **Язык:** русский
-**Режим:** одиночный, без интернета · **Версия:** 0.4.1
+**Режим:** одиночный, без интернета · **Версия:** 0.5.0
 
 ---
 
@@ -17,12 +17,12 @@
 
 Готовая сборка `.exe` собирается автоматически на GitHub Actions и лежит в релизах:
 
-**[→ Скачать сборку v0.4.1 (Windows x64)](https://github.com/sinchin2012lol-web/The-last-dawn/releases/tag/v0.4.1)**
+**[→ Скачать сборку v0.5.0 (Windows x64)](https://github.com/sinchin2012lol-web/The-last-dawn/releases/tag/v0.5.0)**
 
 В релизе два файла:
 
-- [`Posledniy-Rassvet-0.4.1-win64.zip`](https://github.com/sinchin2012lol-web/The-last-dawn/releases/download/v0.4.1/Posledniy-Rassvet-0.4.1-win64.zip) — архив (рекомендуется);
-- [`Posledniy-Rassvet-0.4.1-win64.exe`](https://github.com/sinchin2012lol-web/The-last-dawn/releases/download/v0.4.1/Posledniy-Rassvet-0.4.1-win64.exe) — тот же билд одним файлом.
+- [`Posledniy-Rassvet-0.5.0-win64.zip`](https://github.com/sinchin2012lol-web/The-last-dawn/releases/download/v0.5.0/Posledniy-Rassvet-0.5.0-win64.zip) — архив (рекомендуется);
+- [`Posledniy-Rassvet-0.5.0-win64.exe`](https://github.com/sinchin2012lol-web/The-last-dawn/releases/download/v0.5.0/Posledniy-Rassvet-0.5.0-win64.exe) — тот же билд одним файлом.
 
 Сборка собирается автоматически в GitHub Actions из этого репозитория,
 поэтому `.exe` всегда соответствует коду в ветке.
@@ -196,7 +196,7 @@ godot --headless --path . --export-release "Windows Desktop" build/windows/Posle
 
 Автоматически: workflow `.github/workflows/build.yml` при каждом пуше на `main`
 или `arena/**` проверяет скрипты headless-прогоном и собирает Windows-билд.
-При ручном запуске (`workflow_dispatch`) или пуше в `main` сборка публикуется в релиз `v0.4.1`.
+При ручном запуске (`workflow_dispatch`) или пуше в `main` сборка публикуется в релиз `v0.5.0`.
 
 ## Графика
 
@@ -233,7 +233,7 @@ SSAO + SSIL + SSR, четырёхкаскадные мягкие тени от �
 Сборка не подписана сертификатом, поэтому SmartScreen может показать
 «Windows защитила ваш компьютер» — это нормально для инди-сборок: «Подробнее» → «Выполнить в любом случае».
 
-## Известные ограничения версии 0.4.1
+## Известные ограничения версии 0.5.0
 
 - Внутри зданий — один этаж: верхние этажи сделаны как объём здания, подниматься туда нельзя.
 - Обставлены квартиры в радиусе ~320 м от дома игрока; дальше интерьеры проще.
