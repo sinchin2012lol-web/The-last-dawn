@@ -143,6 +143,20 @@ godot --headless --path . --export-release "Windows Desktop" build/windows/Posle
 - Сохранение одно (автосейв каждые 75 секунд + вручную через паузу), без слотов.
 - Модели собраны из примитивов: это стилизованная графика, а не фотореализм.
 
+## BLOXTOPIA — веб-платформа в духе Roblox
+
+В папке [`bloxtopia/`](bloxtopia/README.md) живёт отдельный проект: мини-платформа
+с каталогом блочных миров, редактором аватара и онлайн-обби на three.js + WebSocket.
+8 миров, живые серверы до 12 игроков, чат, монеты, чекпоинты, рекорды и аккаунты.
+
+```bash
+cd bloxtopia
+npm install
+npm start        # http://localhost:3000
+```
+
+Подробности, управление и архитектура — в [bloxtopia/README.md](bloxtopia/README.md).
+
 ## Лицензия
 
 См. [LICENSE](LICENSE).
