@@ -133,6 +133,7 @@ export const THEMES = {
 export const PLACES = [
   {
     id: 'obby-tower',
+    mode: 'obby',
     title: 'Obby Tower',
     genre: 'Обби',
     difficulty: 'Легко',
@@ -145,6 +146,7 @@ export const PLACES = [
   },
   {
     id: 'lava-escape',
+    mode: 'obby',
     title: 'Lava Escape',
     genre: 'Обби',
     difficulty: 'Средне',
@@ -157,6 +159,7 @@ export const PLACES = [
   },
   {
     id: 'neon-rush',
+    mode: 'obby',
     title: 'Neon Rush',
     genre: 'Спидран',
     difficulty: 'Сложно',
@@ -169,6 +172,7 @@ export const PLACES = [
   },
   {
     id: 'candy-climb',
+    mode: 'obby',
     title: 'Candy Climb',
     genre: 'Обби',
     difficulty: 'Легко',
@@ -181,6 +185,7 @@ export const PLACES = [
   },
   {
     id: 'sky-islands',
+    mode: 'obby',
     title: 'Sky Islands',
     genre: 'Приключение',
     difficulty: 'Средне',
@@ -193,6 +198,7 @@ export const PLACES = [
   },
   {
     id: 'frost-peaks',
+    mode: 'obby',
     title: 'Frost Peaks',
     genre: 'Обби',
     difficulty: 'Сложно',
@@ -205,6 +211,7 @@ export const PLACES = [
   },
   {
     id: 'sunset-parkour',
+    mode: 'obby',
     title: 'Sunset Parkour',
     genre: 'Паркур',
     difficulty: 'Средне',
@@ -217,6 +224,7 @@ export const PLACES = [
   },
   {
     id: 'classic-baseplate',
+    mode: 'obby',
     title: 'Classic Baseplate',
     genre: 'Песочница',
     difficulty: 'Легко',
@@ -226,6 +234,58 @@ export const PLACES = [
     tagline: 'Тот самый зелёный базовый блок',
     desc: 'Плоская зелёная плита, башня из блоков и полная свобода. Прыгай, строй маршруты в голове и забирайся наверх — как в старые добрые времена.',
     gen: { length: 30, gap: [1.6, 2.8], rise: [0.7, 1.4], hazard: 0.0, bounce: 0.2, checkpointsEvery: 5, deco: 40, baseplate: true }
+  },
+  {
+    id: 'kart-rush',
+    mode: 'race',
+    title: 'Kart Rush',
+    genre: 'Гонки',
+    difficulty: 'Средне',
+    theme: 'neon',
+    seed: 4242,
+    creator: 'BloxTopia Studio',
+    tagline: 'Три круга, неоновое кольцо и газ в пол',
+    desc: 'Настоящая гонка: садись в карт и проедь три круга по неоновой трассе. Держи траекторию, проходи ворота по порядку и не отпускай газ — время идёт в таблицу рекордов.',
+    gen: { laps: 3, segments: 36, radiusX: 74, radiusZ: 48, road: 13, checkpoints: 4, deco: 22 }
+  },
+  {
+    id: 'kart-sunset',
+    mode: 'race',
+    title: 'Sunset Speedway',
+    genre: 'Гонки',
+    difficulty: 'Легко',
+    theme: 'sunset',
+    seed: 8181,
+    creator: 'GoldenHour',
+    tagline: 'Закатное шоссе для первых заездов',
+    desc: 'Широкая трасса на закате: мало поворотов, много скорости. Отличное место, чтобы побить свой первый рекорд круга и догнать друзей.',
+    gen: { laps: 3, segments: 32, radiusX: 66, radiusZ: 44, road: 15, checkpoints: 3, deco: 20 }
+  },
+  {
+    id: 'blox-fruits',
+    mode: 'fruits',
+    title: 'Blox Fruits',
+    genre: 'Приключение',
+    difficulty: 'Средне',
+    theme: 'sky',
+    seed: 7777,
+    creator: 'BloxTopia Studio',
+    tagline: 'Фрукты, бандиты и прокачка уровня',
+    desc: 'Открытые острова, фрукты и враги: собирай фрукты, бей бандитов клинком, качай уровень и доберись до босса на дальнем острове. Здесь не надо прыгать — здесь надо драться.',
+    gen: { islands: 5, fruits: 22, enemies: 12, boss: true, deco: 34 }
+  },
+  {
+    id: 'fruits-jungle',
+    mode: 'fruits',
+    title: 'Jungle Fruits',
+    genre: 'Приключение',
+    difficulty: 'Сложно',
+    theme: 'candy',
+    seed: 3131,
+    creator: 'SugarBlox',
+    tagline: 'Джунгли из сладких блоков и злой босс',
+    desc: 'Мир для тех, кто уже качнулся: врагов больше, босс сильнее, а фрукты висят выше. Собирай команду друзей — вдвоём босса валить веселее.',
+    gen: { islands: 6, fruits: 26, enemies: 16, boss: true, deco: 30 }
   }
 ];
 

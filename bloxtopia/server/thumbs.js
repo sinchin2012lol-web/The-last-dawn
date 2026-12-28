@@ -104,12 +104,21 @@ export function thumbnail(placeId, width = 960, height = 540) {
     const [cx, cy] = map(proj(c.x, c.y, c.z));
     extras += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${coinR.toFixed(1)}" fill="${theme.coin}" stroke="rgba(120,80,0,0.35)" stroke-width="0.8"/>`;
   }
-  const [fx, fy] = map(proj(level.finish.x, level.finish.y + 7, level.finish.z));
-  // Флажок финиша: держим древко и полотнище внутри кадра, чтобы не было обрезанных белых полос
-  const poleH = Math.max(8, Math.min(Math.max(14, 22 * scale), fy - 24));
-  const flagW = Math.max(10, Math.min(Math.max(10, 15 * scale), W - fx - 8));
-  const flagH = Math.max(4, Math.min(Math.max(4, 5 * scale), 12));
-  extras += `<g><line x1="${fx}" y1="${fy}" x2="${fx}" y2="${fy - poleH}" stroke="#8894a3" stroke-width="2" stroke-linecap="round"/><path d="M${fx} ${fy - poleH} l${flagW} ${flagH} l-${flagW} ${flagH} z" fill="${theme.finish}"/></g>`;
+  // Фрукты (Blox Fruits) — яркие точки вместо флажка финиша
+  const fruitR = Math.max(2.4, Math.min(6, 0.5 * scale));
+  for (const fr of level.fruits || []) {
+    const [ix, iy] = map(proj(fr.x, fr.y, fr.z));
+    extras += `<circle cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" r="${fruitR.toFixed(1)}" fill="${fr.color}" stroke="rgba(0,0,0,0.18)" stroke-width="0.8"/><circle cx="${(ix - fruitR * 0.3).toFixed(1)}" cy="${(iy - fruitR * 0.35).toFixed(1)}" r="${(fruitR * 0.28).toFixed(1)}" fill="rgba(255,255,255,0.65)"/>`;
+  }
+
+  if (place.mode !== 'fruits') {
+    const [fx, fy] = map(proj(level.finish.x, level.finish.y + 7, level.finish.z));
+    // Флажок финиша: держим древко и полотнище внутри кадра, чтобы не было обрезанных белых полос
+    const poleH = Math.max(8, Math.min(Math.max(14, 22 * scale), fy - 24));
+    const flagW = Math.max(10, Math.min(Math.max(10, 15 * scale), W - fx - 8));
+    const flagH = Math.max(4, Math.min(Math.max(4, 5 * scale), 12));
+    extras += `<g><line x1="${fx}" y1="${fy}" x2="${fx}" y2="${fy - poleH}" stroke="#8894a3" stroke-width="2" stroke-linecap="round"/><path d="M${fx} ${fy - poleH} l${flagW} ${flagH} l-${flagW} ${flagH} z" fill="${theme.finish}"/></g>`;
+  }
 
   // Облака на фоне
   const rng = mulberry32(place.seed + 7);
