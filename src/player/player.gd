@@ -34,6 +34,7 @@ var search_total := 1.0
 var battery := 100.0
 var flash_on := true
 
+var sleep_pose := 0.0   # 0 — стоит, 1 — лежит (пробуждение)
 var indoors := false
 var near_fire := false
 var wet := false
@@ -209,6 +210,18 @@ func set_control(value: bool) -> void:
 	prompt_text = ""
 	prompt_target = null
 	searching = null
+
+
+## Поворот камеры по вертикали из кода (сценарии, пробуждение).
+func set_pitch(value: float) -> void:
+	pitch = clampf(value, -85.0, 85.0)
+	if camera != null:
+		camera.rotation_degrees.x = pitch
+
+
+## Поза «лежит»: камера у самой кровати, голова завалена набок.
+func set_sleep_pose(value: float) -> void:
+	sleep_pose = clampf(value, 0.0, 1.0)
 
 
 func teleport(pos: Vector3) -> void:
@@ -442,8 +455,8 @@ func _update_camera_effects(delta: float) -> void:
 	var bob_y := sin(_bob) * 0.028
 	var shake_x := randf_range(-1.0, 1.0) * _shake * 0.12
 	var shake_y := randf_range(-1.0, 1.0) * _shake * 0.12
-	camera.position = Vector3(shake_x, HEAD_Y + bob_y + shake_y, 0.0)
-	camera.rotation_degrees.z = sin(_bob * 0.5) * 0.6 + randf_range(-1.0, 1.0) * _shake * 1.2
+	camera.position = Vector3(shake_x, HEAD_Y + bob_y + shake_y - sleep_pose * 1.02, 0.0)
+	camera.rotation_degrees.z = sin(_bob * 0.5) * 0.6 + randf_range(-1.0, 1.0) * _shake * 1.2 - sleep_pose * 24.0
 
 
 func _update_slow_state(delta: float) -> void:
@@ -549,8 +562,26 @@ func _update_search(delta: float) -> void:
 #  Бой
 # =====================================================================
 
+## Клик ЛКМ по предмету с методом on_click (записка, окно, инструмент).
+func _try_click_interact() -> bool:
+	if not control_enabled or camera == null:
+		return false
+	interact_ray.force_raycast_update()
+	if not interact_ray.is_colliding():
+		return false
+	var collider = interact_ray.get_collider()
+	if collider != null and collider.has_method("on_click"):
+		var handled: bool = bool(collider.on_click(self))
+		if handled:
+			_weapon_cooldown = maxf(_weapon_cooldown, 0.45)
+		return handled
+	return false
+
+
 func try_shoot() -> void:
 	if _weapon_cooldown > 0.0 or GameState.ending_id != "":
+		return
+	if _try_click_interact():
 		return
 	var weapon := GameState.equipped
 	var data := ItemsDB.item(weapon)

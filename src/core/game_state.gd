@@ -48,6 +48,7 @@ var invert_y: bool = false
 var fov: float = 78.0
 var show_hints: bool = true
 var graphics_quality: int = 2  # 0 — низкое, 1 — среднее, 2 — высокое
+var brightness: float = 1.0    # 0.7…1.4 — общая яркость картинки
 
 # --- состояние партии ---
 var seed_value: int = 0
@@ -121,6 +122,7 @@ func load_settings() -> void:
 	fov = float(data.get("fov", fov))
 	show_hints = bool(data.get("show_hints", show_hints))
 	graphics_quality = clampi(int(data.get("graphics_quality", graphics_quality)), 0, 2)
+	brightness = clampf(float(data.get("brightness", brightness)), 0.7, 1.4)
 
 
 func save_settings() -> void:
@@ -135,6 +137,7 @@ func save_settings() -> void:
 		"fov": fov,
 		"show_hints": show_hints,
 		"graphics_quality": graphics_quality,
+		"brightness": brightness,
 	}, "\t"))
 	f.close()
 

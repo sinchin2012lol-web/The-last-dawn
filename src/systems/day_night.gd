@@ -35,7 +35,7 @@ func update() -> void:
 
 	sun.visible = is_day
 	if is_day:
-		sun.light_energy = 0.2 + elevation * 1.7
+		sun.light_energy = 0.16 + elevation * 1.38
 		sun.rotation_degrees = Vector3(-(8.0 + elevation * 72.0), -40.0 + day_phase * 110.0, 0.0)
 		var warm := clampf(1.0 - elevation * 2.2, 0.0, 1.0)
 		sun.light_color = Color(1.0, 0.95 - warm * 0.34, 0.84 - warm * 0.52)
@@ -48,15 +48,15 @@ func update() -> void:
 		moon.light_color = Color(0.55, 0.65, 0.9)
 		moon.rotation_degrees = Vector3(-55.0, 35.0, 0.0)
 
-	var ambient := 0.09 + daylight * 0.4
+	var ambient := 0.05 + daylight * 0.25
 	env.ambient_light_energy = ambient
-	env.background_energy_multiplier = 0.16 + daylight * 1.0
+	env.background_energy_multiplier = 0.12 + daylight * 0.82
 	# ночью сильнее bloom, ниже насыщенность и чуть выше контраст — город читается силуэтами
-	env.glow_intensity = lerpf(1.5, 0.7, daylight)
-	env.glow_bloom = lerpf(0.22, 0.1, daylight)
-	env.adjustment_contrast = lerpf(1.2, 1.12, daylight)
-	env.adjustment_saturation = lerpf(0.74, 1.0, daylight)
-	env.adjustment_brightness = lerpf(1.06, 1.0, daylight)
+	env.glow_intensity = lerpf(1.3, 0.5, daylight)
+	env.glow_bloom = lerpf(0.2, 0.05, daylight)
+	env.adjustment_contrast = lerpf(1.24, 1.16, daylight)
+	env.adjustment_saturation = lerpf(0.7, 0.92, daylight)
+	env.adjustment_brightness = lerpf(0.97, 0.9, daylight) * GameState.brightness
 	match GameState.graphics_quality:
 		0:
 			env.volumetric_fog_density = 0.0

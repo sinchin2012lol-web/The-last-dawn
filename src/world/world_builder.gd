@@ -62,6 +62,7 @@ var _detail := "normal"
 var _win_detail := "full"   # full | plain — детальность заполнения окон
 var _no_collide := false   # верхние этажи недоступны: коллизии не нужны
 var _floor_rects: Array = []
+var home_windows: Array = []   # окна квартиры игрока: {"pos": Vector3, "normal": Vector3}
 var _surface_rects: Array = []
 
 
@@ -81,6 +82,7 @@ func build(value: int) -> void:
 	_index = 0
 	_floor_rects.clear()
 	_surface_rects.clear()
+	home_windows.clear()
 
 	_build_ground()
 	_build_river()
@@ -1999,21 +2001,29 @@ func _build_spawn_house() -> void:
 	_spawn_container(center + Vector3(-13.4, basement, 3.2), "supermarket", "crate")
 	_spawn_container(center + Vector3(5.0, basement, -4.2), "private", "crate")
 
-	# южный фасад: подъездная дверь + окна
+	# ---- окна квартиры: шесть штук, именно их надо заколотить ----
+	# южный фасад (улица): подъездная дверь + окна комнаты
 	var south: Array = []
-	for i in range(5):
-		south.append(_opening(-15.0 + i * 5.6, 1.54, 0.92, 2.32, "clear" if i < 3 else "broken"))
+	for sx2 in [-14.0, -7.0, 0.0]:
+		south.append(_opening(sx2, 1.54, 0.92, 2.32, "clear"))
 	south.append(_opening(12.0, 1.5, 0.0, 2.25, "", true))
 	_wall_with_windows(body, Vector3(0, 0, d * 0.5), Vector3(1, 0, 0), w, h, t, wall_mat, south, frame_mat)
+	for sx2 in [-14.0, -7.0, 0.0]:
+		home_windows.append({"pos": center + Vector3(sx2, 1.62, d * 0.5), "normal": Vector3(0, 0, 1), "size": Vector3(1.54, 1.4, 0.5)})
 
-	# северный фасад: окна во двор
+	# северный фасад (двор)
 	var north: Array = []
-	for i in range(6):
-		north.append(_opening(-14.0 + i * 5.6, 1.6, 0.95, 2.3, "clear" if i % 4 != 1 else "broken"))
+	for nx2 in [-13.0, -5.0]:
+		north.append(_opening(nx2, 1.6, 0.95, 2.3, "broken"))
 	_wall_with_windows(body, Vector3(0, 0, -d * 0.5), Vector3(1, 0, 0), w, h, t, wall_mat, north, frame_mat)
+	for nx2 in [-13.0, -5.0]:
+		home_windows.append({"pos": center + Vector3(nx2, 1.62, -d * 0.5), "normal": Vector3(0, 0, -1), "size": Vector3(1.6, 1.4, 0.5)})
 
+	# западная стена — одно окно
 	_wall_with_windows(body, Vector3(-w * 0.5, 0, 0), Vector3(0, 0, 1), d, h, t, wall_mat,
-		[_opening(-3.0, 1.4, 0.95, 2.3), _opening(3.0, 1.4, 0.95, 2.3)], frame_mat)
+		[_opening(-2.4, 1.4, 0.95, 2.3)], frame_mat)
+	home_windows.append({"pos": center + Vector3(-w * 0.5, 1.62, -2.4), "normal": Vector3(-1, 0, 0), "size": Vector3(0.5, 1.4, 1.4)})
+	# восточная стена — уже заколоченное окно (поэтому в прихожей темно)
 	_wall_with_windows(body, Vector3(w * 0.5, 0, 0), Vector3(0, 0, 1), d, h, t, wall_mat,
 		[_opening(-3.0, 1.4, 0.95, 2.3, "boarded")], frame_mat)
 
@@ -2048,8 +2058,12 @@ func _build_spawn_house() -> void:
 	_spawn_container(Vector3(150 + 13.0, 0, 140 - 6.0), "apartments", "locker")
 
 	# ---- комната ----
-	_solid(body, Vector3(-14.6, 0.28, -4.4), Vector3(4.0, 0.56, 1.8), fabric_grey)  # диван
-	_deco_box_at(root, Vector3(4.0, 0.7, 0.25), Vector3(-14.6, 0.75, -5.2), fabric_grey)
+	# кровать в дальнем углу комнаты — здесь игрок просыпается
+	_solid(body, Vector3(-14.2, 0.22, -4.6), Vector3(3.1, 0.44, 1.9), wood_light)
+	_deco_box_at(root, Vector3(2.95, 0.22, 1.76), Vector3(-14.2, 0.55, -4.6), TextureLib.fabric(Color(0.72, 0.7, 0.64)))
+	_deco_box_at(root, Vector3(0.78, 0.16, 1.02), Vector3(-15.35, 0.72, -4.6), TextureLib.fabric(Color(0.86, 0.84, 0.78)))
+	_deco_box_at(root, Vector3(1.85, 0.12, 1.72), Vector3(-13.7, 0.68, -4.6), TextureLib.fabric(Color(0.42, 0.24, 0.22)))
+	_deco_box_at(root, Vector3(0.12, 0.95, 1.96), Vector3(-15.82, 0.52, -4.6), wood_dark)
 	_solid(body, Vector3(-5.0, 0.38, -3.0), Vector3(2.6, 0.76, 1.4), wood_light)  # стол
 	for p in [Vector3(-6.6, 0, -4.4), Vector3(-3.4, 0, -4.4), Vector3(-6.6, 0, -1.7), Vector3(-3.4, 0, -1.7)]:
 		_solid(body, p + Vector3(0, 0.22, 0), Vector3(0.5, 0.44, 0.5), wood_dark)
@@ -2110,6 +2124,22 @@ func _build_spawn_house() -> void:
 	_make_tree(center + Vector3(-12, 0, 12))
 	_make_tree(center + Vector3(24, 0, -6))
 
+	# ---- сюжет: записка на холодильнике, инструмент в подвале, окна ----
+	_quest_note(root, Vector3(-12.4, 1.46, 5.19))
+	_quest_supply(root, Vector3(-14.4, basement + 0.45, 2.4), "boards", 1, "home_boards", "boards")
+	_quest_supply(root, Vector3(6.0, basement + 0.8, -4.5), "hammer", 1, "home_hammer", "hammer")
+	_quest_supply(root, Vector3(6.8, basement + 0.62, -4.15), "nails", 12, "home_nails", "nails")
+	for win_def in home_windows:
+		var wn: Vector3 = win_def["normal"]
+		var ws: Vector3 = win_def["size"]
+		var wpos: Vector3 = win_def["pos"]
+		_quest_window(root, wpos - center, wn, ws)
+
+	# адрес на доме и в квартире
+	_wall_sign(root, "ДОРОЖНАЯ, 35  ·  КВ. 2", Vector3(12.0, 2.98, d * 0.5 + 0.62), 0.0, 0.011,
+		Color(0.92, 0.9, 0.82))
+	_wall_sign(root, "КВ. 2", Vector3(10.4, 1.95, d * 0.5 - 0.24), PI, 0.008, Color(0.85, 0.83, 0.76))
+
 	# ---- свет и детали квартиры ----
 	_floor_rects.append(Rect2(center.x - w * 0.5, center.z - d * 0.5, w, d))
 	InteriorFactory.ceiling_lamp(root, Vector3(-11.0, 2.9, -3.4), 1.05)
@@ -2128,8 +2158,10 @@ func _build_spawn_house() -> void:
 	_deco_box_at(root, Vector3(0.03, 0.68, 0.98), Vector3(5.4, 1.03, -3.2), TextureLib.glass(true, true))
 
 	MeshBatcher.merge_static(root)
-	spawn_point = center + Vector3(0.0, 1.35, -2.0)
-	_landmark("Квартира", center, "home")
+	# игрок просыпается на кровати в дальней комнате квартиры
+	spawn_point = center + Vector3(-14.2, 0.9, -4.6)
+	home_point = center
+	_landmark("Дорожная, 35 — квартира 2", center, "home")
 
 
 # =====================================================================
@@ -2230,6 +2262,75 @@ func _fire_at(pos: Vector3, size: float) -> void:
 
 func _landmark(title: String, pos: Vector3, kind: String, hidden: bool = false, zone: bool = false) -> void:
 	landmarks.append({"name": title, "pos": pos, "kind": kind, "hidden": hidden, "zone": zone})
+
+
+# =====================================================================
+#  Сюжетные предметы (записка, инструмент, окна)
+# =====================================================================
+
+func _quest_body(parent: Node3D, kind: String, payload: Dictionary, pos: Vector3) -> QuestObject:
+	var q := QuestObject.new()
+	q.name = "Quest_%s" % kind
+	q.kind = kind
+	q.payload = payload
+	q.position = pos
+	parent.add_child(q)
+	return q
+
+
+## Записка мамы на холодильнике: бумага, строчки, магнитик.
+func _quest_note(parent: Node3D, pos: Vector3) -> QuestObject:
+	var q := _quest_body(parent, "note", {"flag": "home_note", "size": Vector3(0.44, 0.54, 0.12)}, pos)
+	var visual := Node3D.new()
+	visual.name = "Visual"
+	q.add_child(visual)
+	_deco_box_at(visual, Vector3(0.3, 0.42, 0.012), Vector3.ZERO, TextureLib.fabric(Color(0.93, 0.91, 0.84)))
+	for i in range(4):
+		_deco_box_at(visual, Vector3(0.2, 0.012, 0.004), Vector3(-0.02, 0.11 - float(i) * 0.06, 0.008), CityDetail.dark_mat())
+	_deco_box_at(visual, Vector3(0.05, 0.05, 0.022), Vector3(0.1, 0.18, 0.014), TextureLib.fabric(Color(0.62, 0.2, 0.18)))
+	return q
+
+
+## Инструмент/материал в подвале.
+func _quest_supply(parent: Node3D, pos: Vector3, item_id: String, count: int, flag: String, look: String) -> QuestObject:
+	var q := _quest_body(parent, "supply",
+		{"item": item_id, "count": count, "flag": flag, "size": Vector3(0.95, 0.75, 0.75)}, pos)
+	var visual := Node3D.new()
+	visual.name = "Visual"
+	q.add_child(visual)
+	match look:
+		"boards":
+			for i in range(5):
+				_deco_box_at(visual, Vector3(1.7, 0.06, 0.24), Vector3(0.0, -0.3 + float(i) * 0.13, 0.0),
+					TextureLib.wood(false), Vector3(0, 0, 0.05 * float(i - 2)))
+		"hammer":
+			_deco_box_at(visual, Vector3(0.36, 0.05, 0.05), Vector3.ZERO, TextureLib.wood(true))
+			_deco_box_at(visual, Vector3(0.12, 0.1, 0.1), Vector3(0.18, 0.0, 0.0), TextureLib.metal(true))
+		"nails":
+			_deco_box_at(visual, Vector3(0.3, 0.16, 0.22), Vector3.ZERO, TextureLib.wood(true))
+			for i in range(5):
+				_deco_box_at(visual, Vector3(0.012, 0.14, 0.012), Vector3(-0.1 + float(i) * 0.05, 0.14, 0.0), TextureLib.metal(false))
+	return q
+
+
+## Окно, которое нужно заколотить: доски спрятаны до поры.
+func _quest_window(parent: Node3D, pos: Vector3, normal: Vector3, size: Vector3) -> QuestObject:
+	var q := _quest_body(parent, "window", {"size": size}, pos)
+	var boards := Node3D.new()
+	boards.name = "Boards"
+	q.add_child(boards)
+	var plank := TextureLib.wood(false)
+	var sideways := absf(normal.x) > 0.5
+	for i in range(3):
+		var off := -0.44 + float(i) * 0.44
+		var tilt := 0.12 * float(i - 1)
+		if sideways:
+			_deco_box_at(boards, Vector3(0.09, 0.32, 2.05), Vector3(-normal.x * 0.1, off, 0.0), plank,
+				Vector3(tilt, 0, 0))
+		else:
+			_deco_box_at(boards, Vector3(2.05, 0.32, 0.09), Vector3(0.0, off, -normal.z * 0.1), plank,
+				Vector3(0, 0, tilt))
+	return q
 
 
 ## Плоская надпись на стене (вывеска, номер дома, объявление).

@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="Последний рассвет"
-config/version="0.4.1"
+config/version="0.5.0"
 config/description="Выживание в разрушенном городе. Тебе десять лет, и у тебя есть только надежда."
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
@@ -71,3 +71,5 @@ anti_aliasing/quality/msaa_3d=1
 environment/defaults/default_clear_color=Color(0.04, 0.045, 0.055, 1)
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+textures/default_filters/anisotropic_filtering_level=4
+anti_aliasing/quality/use_debanding=true

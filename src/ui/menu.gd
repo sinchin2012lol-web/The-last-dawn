@@ -182,7 +182,7 @@ func _left_column() -> Control:
 	_status_line.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	column.add_child(_status_line)
 
-	var version := UITheme.label("версия 0.4.1 · Godot 4.4 · офлайн", 12, Color(0.5, 0.48, 0.44))
+	var version := UITheme.label("версия 0.5.0 · Godot 4.4 · офлайн", 12, Color(0.5, 0.48, 0.44))
 	version.add_theme_constant_override("outline_size", 4)
 	version.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	column.add_child(version)
@@ -499,6 +499,12 @@ func _open_settings() -> void:
 		quality_row.add_child(btn)
 	column.add_child(UITheme.label("Высокое — объёмный туман, отражения и мягкие тени. Среднее — без отражений. Низкое — для слабых ПК.", 12, UITheme.DIM))
 
+	column.add_child(_slider("Яркость", GameState.brightness, 0.7, 1.4, 0.02, "x",
+		func(value: float) -> void:
+			GameState.brightness = value
+			GameState.save_settings()
+			settings_changed.emit()))
+
 	column.add_child(_slider("Угол обзора", GameState.fov, 65.0, 100.0, 1.0, "°",
 		func(value: float) -> void:
 			GameState.fov = value
@@ -579,7 +585,7 @@ func _open_about() -> void:
 		+ "Город — стилизованная Бутурлиновка: площадь Воли со Спасо-Преображенским собором "
 		+ "и РДК «Октябрь», улицы Ленина, Красная, Дорожная, переулок 9 Января с «Арбатом», "
 		+ "райбольница, рынок, ЛВЗ, элеватор, парк «Графский» и река Осередь.\n\n"
-		+ "Версия 0.4.1. Движок Godot 4.4. Игра работает офлайн.",
+		+ "Версия 0.5.0. Движок Godot 4.4. Игра работает офлайн.",
 		15, UITheme.TEXT)
 	text.custom_minimum_size = Vector2(600, 0)
 	box.add_child(text)

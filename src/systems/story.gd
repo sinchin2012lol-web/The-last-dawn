@@ -49,6 +49,18 @@ func start() -> void:
 	GameState.set_flag("intro_seen", true)
 
 
+## Тихий старт основной линии: без вступительного диалога — его заменили
+## домашние задания (записка мамы, подвал, окна).
+func begin_quiet() -> void:
+	if _started:
+		return
+	_started = true
+	_stage = 0
+	GameState.add_item("photo", 1, true)
+	GameState.set_flag("intro_seen", true)
+	GameState.msg("В кармане — фотография: мама, папа и ты. Всё ещё здесь.", "story")
+
+
 func _after_intro() -> void:
 	GameState.msg("Ты закрываешь за собой дверь квартиры. Во дворе тихо, только ветер гоняет пыль по Дорожной.", "story")
 	GameState.msg("Город выглядит так, будто его кто-то смял в кулаке.", "story")
