@@ -2282,26 +2282,26 @@ func _build_home_bedroom(root: Node3D, body: StaticBody3D) -> void:
 		_deco_box_at(root, Vector3(0.05, 0.42, 0.05), sxy + Vector3(0, by + 0.21, 0), wood_dark)
 
 	# ---- на столе: принтер, ноутбук, клавиатура, мышь, наушники, книги ----
-	_deco_box_at(root, Vector3(0.44, 0.26, 0.34), Vector3(-16.42, by + 0.78, -3.88), dark_mat)
-	_deco_box_at(root, Vector3(0.3, 0.02, 0.22), Vector3(-16.42, by + 0.92, -3.9), plastic)
-	_deco_box_at(root, Vector3(0.26, 0.01, 0.2), Vector3(-16.42, by + 0.935, -3.9), TextureLib.fabric(Color(0.95, 0.95, 0.94)))
+	_deco_box_at(root, Vector3(0.44, 0.26, 0.34), Vector3(-16.42, by + 0.78, -3.78), dark_mat)
+	_deco_box_at(root, Vector3(0.3, 0.02, 0.22), Vector3(-16.42, by + 0.92, -3.8), plastic)
+	_deco_box_at(root, Vector3(0.26, 0.01, 0.2), Vector3(-16.42, by + 0.935, -3.8), TextureLib.fabric(Color(0.95, 0.95, 0.94)))
 	for i in range(2):
-		_deco_box_at(root, Vector3(0.05, 0.05, 0.05), Vector3(-16.3 + float(i) * 0.1, by + 0.75, -3.75),
+		_deco_box_at(root, Vector3(0.05, 0.05, 0.05), Vector3(-16.3 + float(i) * 0.1, by + 0.75, -3.65),
 			TextureLib.fabric(Color(0.8, 0.3, 0.35)))
 	_deco_box_at(root, Vector3(0.34, 0.03, 0.24), Vector3(-16.36, by + 0.66, -5.28), dark_mat)
 	_deco_box_at(root, Vector3(0.3, 0.02, 0.2), Vector3(-16.36, by + 0.68, -5.28), TextureLib.fabric(Color(0.2, 0.21, 0.24)))
 	for i in range(3):
 		_deco_box_at(root, Vector3(0.05, 0.02, 0.05), Vector3(-16.3 + float(i % 2) * 0.09, by + 0.695, -5.34 + float(i / 2) * 0.09),
 			TextureLib.fabric(Color(0.85, 0.4, 0.55)))
-	_deco_box_at(root, Vector3(0.14, 0.025, 0.4), Vector3(-16.16, by + 0.675, -4.3), dark_mat)
+	_deco_box_at(root, Vector3(0.14, 0.025, 0.4), Vector3(-16.16, by + 0.675, -4.6), dark_mat)
 	for i in range(6):
-		_deco_box_at(root, Vector3(0.1, 0.012, 0.03), Vector3(-16.16, by + 0.69, -4.44 + float(i) * 0.056),
+		_deco_box_at(root, Vector3(0.1, 0.012, 0.03), Vector3(-16.16, by + 0.69, -4.74 + float(i) * 0.056),
 			TextureLib.fabric(Color(0.3, 0.3, 0.33)))
-	_deco_box_at(root, Vector3(0.22, 0.006, 0.26), Vector3(-16.24, by + 0.652, -3.86),
+	_deco_box_at(root, Vector3(0.22, 0.006, 0.26), Vector3(-16.24, by + 0.652, -4.08),
 		TextureLib.fabric(Color(0.55, 0.16, 0.1)))
-	_deco_box_at(root, Vector3(0.07, 0.03, 0.1), Vector3(-16.24, by + 0.66, -3.9), dark_mat)
+	_deco_box_at(root, Vector3(0.07, 0.03, 0.1), Vector3(-16.24, by + 0.66, -4.1), dark_mat)
 	# наушники
-	_deco_box_at(root, Vector3(0.16, 0.03, 0.03), Vector3(-16.2, by + 0.68, -3.5), dark_mat)
+	_deco_box_at(root, Vector3(0.16, 0.03, 0.03), Vector3(-16.2, by + 0.68, -5.0), dark_mat)
 	for side in [-1.0, 1.0]:
 		var cup := MeshInstance3D.new()
 		var cup_mesh := CylinderMesh.new()
@@ -2311,7 +2311,7 @@ func _build_home_bedroom(root: Node3D, body: StaticBody3D) -> void:
 		cup_mesh.radial_segments = 8
 		cup.mesh = cup_mesh
 		cup.material_override = dark_mat
-		cup.position = Vector3(-16.2 + side * 0.09, by + 0.665, -3.5)
+		cup.position = Vector3(-16.2 + side * 0.09, by + 0.665, -5.0)
 		cup.rotation.z = PI * 0.5
 		root.add_child(cup)
 	# книги и зелёный блокнот
@@ -2422,12 +2422,12 @@ func _build_home_bedroom(root: Node3D, body: StaticBody3D) -> void:
 	_deco_box_at(root, Vector3(0.14, 0.1, 0.14), Vector3(-16.5, by + 0.96, -5.86), dark_mat, Vector3(0.0, 0.8, 0.3))
 
 	# ---- чёрно-белый постер на стене у двери ----
-	_deco_box_at(root, Vector3(0.58, 0.74, 0.03), Vector3(-14.35, 1.86, -0.68), dark_mat)
-	_deco_box_at(root, Vector3(0.46, 0.62, 0.015), Vector3(-14.35, 1.86, -0.665),
+	_deco_box_at(root, Vector3(0.58, 0.74, 0.03), Vector3(-14.35, 1.86, -0.72), dark_mat)
+	_deco_box_at(root, Vector3(0.46, 0.62, 0.015), Vector3(-14.35, 1.86, -0.7),
 		TextureLib.fabric(Color(0.16, 0.16, 0.17)))
-	_deco_box_at(root, Vector3(0.16, 0.34, 0.008), Vector3(-14.4, 1.84, -0.657),
+	_deco_box_at(root, Vector3(0.16, 0.34, 0.008), Vector3(-14.4, 1.84, -0.69),
 		TextureLib.fabric(Color(0.72, 0.71, 0.68)))
-	_deco_box_at(root, Vector3(0.09, 0.09, 0.008), Vector3(-14.4, 2.06, -0.655),
+	_deco_box_at(root, Vector3(0.09, 0.09, 0.008), Vector3(-14.4, 2.06, -0.688),
 		TextureLib.fabric(Color(0.78, 0.77, 0.74)))
 
 	# ---- сушилка с бельём, таз с одеялом, зеркало, колонка, коробка ----
@@ -2450,7 +2450,7 @@ func _build_home_bedroom(root: Node3D, body: StaticBody3D) -> void:
 	_deco_box_at(root, Vector3(0.04, 1.7, 0.52), Vector3(-16.72, 1.15, -0.98), TextureLib.glass(false, true))
 	_deco_box_at(root, Vector3(0.03, 1.82, 0.62), Vector3(-16.75, 1.15, -0.98), TextureLib.metal(true))
 	# чёрная колонка и коробка от корабля на полу
-	_deco_box_at(root, Vector3(0.34, 0.4, 0.26), Vector3(-16.35, by + 0.2, -3.3), dark_mat)
+	_deco_box_at(root, Vector3(0.34, 0.4, 0.26), Vector3(-15.9, by + 0.2, -2.2), dark_mat)
 	_deco_box_at(root, Vector3(0.5, 0.05, 0.36), Vector3(-16.0, by + 0.03, -2.55), blue_mat, Vector3(0, 0.3, 0))
 	_deco_box_at(root, Vector3(0.3, 0.004, 0.22), Vector3(-15.55, by + 0.01, -2.35), linen, Vector3(0, 0.15, 0))
 	# рюкзак у комода
