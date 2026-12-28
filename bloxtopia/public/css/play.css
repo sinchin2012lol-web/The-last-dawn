@@ -634,3 +634,9 @@ body.playing main {
     display: none;
   }
 }
+
+
+.hud-btn.active {
+  background: rgba(255, 255, 255, 0.92);
+  color: #16181d;
+}

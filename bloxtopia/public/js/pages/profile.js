@@ -18,6 +18,8 @@ export async function render({ state, name }) {
   const [{ player }, lb] = await Promise.all([api.profile(target), api.leaderboard()]);
   const isMe = state.user && state.user.name === player.name;
   const best = player.best || [];
+  const friend = player.friend || 'none';
+  const online = player.online;
 
   const achievements = [
     { id: 'visit', title: 'Первый визит', desc: 'Зайди в любой мир', done: player.stats.visits >= 1, color: '#0f7bd7', icon: 'M8 5.5v13l11-6.5z' },
@@ -41,10 +43,28 @@ export async function render({ state, name }) {
         <div class="profile-avatar"><canvas id="profile-avatar-canvas"></canvas></div>
         <div style="flex:1;min-width:200px">
           <h1>${esc(player.name)}</h1>
-          <div class="joined">Играет с ${fmtDate(player.createdAt)}${isMe ? ' · это ты' : ''}</div>
+          <div class="joined">Играет с ${fmtDate(player.createdAt)}${isMe ? ' · это ты' : ''}${
+            online
+              ? ` · <span class="online-inline">● Играет в <a href="#/games/${esc(online.placeId)}">${esc(online.placeTitle || 'мир')}</a></span>`
+              : ''
+          }</div>
           <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
-            ${isMe ? `<a class="btn dark sm" href="#/avatar">Изменить аватар</a>` : `<a class="btn dark sm" href="#/discover">Играть вместе</a>`}
-            <a class="btn sm" href="#/discover">Все игры</a>
+            ${
+              isMe
+                ? `<a class="btn dark sm" href="#/avatar">Изменить аватар</a>`
+                : !state.user
+                  ? `<a class="btn dark sm" href="#/login">Войти, чтобы добавить</a>`
+                  : friend === 'none'
+                    ? `<button class="btn dark sm" id="friend-btn" data-friend="none">Добавить в друзья</button>`
+                    : friend === 'sent'
+                      ? `<button class="btn sm" disabled>Заявка отправлена</button>`
+                      : friend === 'incoming'
+                        ? `<button class="btn dark sm" id="friend-btn" data-friend="incoming">Принять заявку</button>`
+                        : friend === 'friends'
+                          ? `<button class="btn ghost sm" id="friend-btn" data-friend="friends">Удалить из друзей</button>`
+                          : ''
+            }
+            <a class="btn sm" href="#/discover">${isMe ? 'Все игры' : 'Играть вместе'}</a>
           </div>
         </div>
       </div>
@@ -56,6 +76,7 @@ export async function render({ state, name }) {
             <div class="big-stat"><div class="k">Монеты</div><div class="v">${fmtNum(player.stats.coins)}</div></div>
             <div class="big-stat"><div class="k">Визиты</div><div class="v">${fmtNum(player.stats.visits)}</div></div>
             <div class="big-stat"><div class="k">Финиши</div><div class="v">${fmtNum(player.stats.finishes)}</div></div>
+            <div class="big-stat"><div class="k">Друзья</div><div class="v">${fmtNum(player.friends || 0)}</div></div>
           </div>
           <div class="panel" style="margin-top:20px">
             <h2>Достижения</h2>
@@ -91,6 +112,37 @@ export async function render({ state, name }) {
     mount(root) {
       const canvas = root.querySelector('#profile-avatar-canvas');
       const preview = createAvatarPreview(canvas, player.avatar, { autoRotate: true, yaw: 0.4 });
+
+      const friendBtn = root.querySelector('#friend-btn');
+      friendBtn?.addEventListener('click', async () => {
+        const kind = friendBtn.dataset.friend;
+        friendBtn.disabled = true;
+        try {
+          if (kind === 'none') {
+            await api.friendRequest(player.name);
+            toast('Заявка отправлена');
+            friendBtn.dataset.friend = 'sent';
+            friendBtn.textContent = 'Заявка отправлена';
+          } else if (kind === 'incoming') {
+            await api.friendAccept(player.name);
+            toast(`Теперь вы друзья: ${player.name}`);
+            friendBtn.dataset.friend = 'friends';
+            friendBtn.textContent = '✓ В друзьях';
+            friendBtn.classList.remove('dark');
+          } else if (kind === 'friends') {
+            await api.friendRemove(player.name);
+            toast(`Удалён из друзей: ${player.name}`);
+            friendBtn.dataset.friend = 'none';
+            friendBtn.textContent = 'Добавить в друзья';
+            friendBtn.disabled = false;
+            friendBtn.classList.add('dark');
+          }
+        } catch (err) {
+          toast(err.message);
+          friendBtn.disabled = false;
+        }
+      });
+
       return () => preview.dispose();
     }
   };

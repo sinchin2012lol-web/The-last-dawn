@@ -43,6 +43,9 @@ export async function render({ app, state, id }) {
             <div class="hud-stat" title="Время в мире"><span id="hud-time">0:00</span></div>
             <div class="hud-stat hide-mobile" title="Чекпоинт"><small>ЧП</small><span id="hud-stage">0/${totalCheckpoints}</span></div>
             <div class="hud-stat hide-mobile" title="Задержка"><span id="hud-ping">— мс</span></div>
+            <button class="hud-btn" id="fs-btn" title="На весь экран (F11)" aria-label="На весь экран">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 15v5h-5M15 4h5v5M9 20H4v-5"/></svg>
+            </button>
             <button class="hud-btn" id="toggle-players" title="Игроки">${icons.users}<span id="hud-players">1</span></button>
           </div>
         </div>
@@ -54,7 +57,7 @@ export async function render({ app, state, id }) {
           </form>
         </div>
 
-        <div class="hud-hint" id="hud-hint">WASD — движение · Пробел — прыжок · клик — мышь · Enter — чат · Esc — выход</div>
+        <div class="hud-hint" id="hud-hint">WASD — движение · Пробел — прыжок · клик — мышь · Enter — чат · F11 — на весь экран · Esc — выход</div>
       </div>
 
       <div class="mobile-controls">
@@ -404,7 +407,41 @@ export async function render({ app, state, id }) {
         renderPlayers();
       });
 
+      // Полный экран: F11 или кнопка в HUD
+      const fsBtn = $('#fs-btn');
+      const isFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      const syncFsButton = () => {
+        const on = isFullscreen();
+        fsBtn.classList.toggle('active', on);
+        fsBtn.title = on ? 'Выйти из полноэкранного режима (F11)' : 'На весь экран (F11)';
+      };
+      const toggleFullscreen = () => {
+        try {
+          if (!isFullscreen()) {
+            const el = document.documentElement;
+            const request = el.requestFullscreen || el.webkitRequestFullscreen;
+            const res = request?.call(el);
+            if (res && typeof res.catch === 'function') res.catch(() => {});
+          } else {
+            const exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+            exitFs?.call(document);
+          }
+        } catch {}
+        setTimeout(syncFsButton, 180);
+      };
+      fsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFullscreen();
+      });
+      document.addEventListener('fullscreenchange', syncFsButton);
+      document.addEventListener('webkitfullscreenchange', syncFsButton);
+
       const onDocKey = (e) => {
+        if (e.code === 'F11' || e.key === 'F11') {
+          e.preventDefault();
+          toggleFullscreen();
+          return;
+        }
         if (e.code === 'Escape') {
           if (document.activeElement === chatInput) {
             chatInput.blur();

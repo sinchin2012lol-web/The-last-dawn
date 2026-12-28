@@ -9,7 +9,7 @@ import { dataDir } from './runtime.js';
 const DATA_DIR = dataDir();
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-const emptyDb = { users: [], sessions: [], createdAt: new Date().toISOString() };
+const emptyDb = { users: [], sessions: [], friendships: [], friendRequests: [], createdAt: new Date().toISOString() };
 
 let db = structuredClone(emptyDb);
 let saveTimer = null;
@@ -25,6 +25,8 @@ export function load() {
     db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
     db.users ||= [];
     db.sessions ||= [];
+    db.friendships ||= [];
+    db.friendRequests ||= [];
   } catch {
     db = structuredClone(emptyDb);
   }
@@ -194,6 +196,111 @@ export function bestTimes(placeId) {
     .filter((u) => u.stats?.best?.[placeId])
     .map((u) => ({ name: u.name, ms: u.stats.best[placeId] }));
   return [...real, ...demoBest(placeId)].sort((a, b) => a.ms - b.ms).slice(0, 5);
+}
+
+// ---------- друзья ----------
+
+function userById(id) {
+  return db.users.find((u) => u.id === id) || null;
+}
+
+function friendshipBetween(aId, bId) {
+  return db.friendships.find(
+    (f) => (f.a === aId && f.b === bId) || (f.a === bId && f.b === aId)
+  );
+}
+
+export function friendList(user) {
+  if (!user) return [];
+  return db.friendships
+    .filter((f) => f.a === user.id || f.b === user.id)
+    .map((f) => userById(f.a === user.id ? f.b : f.a))
+    .filter(Boolean)
+    .map(publicUser);
+}
+
+export function friendRequestsFor(user) {
+  if (!user) return { incoming: [], outgoing: [] };
+  const wrap = (other, at) => {
+    const u = userById(other);
+    return u ? { ...publicUser(u), at } : null;
+  };
+  return {
+    incoming: db.friendRequests
+      .filter((r) => r.to === user.id)
+      .map((r) => wrap(r.from, r.at))
+      .filter(Boolean),
+    outgoing: db.friendRequests
+      .filter((r) => r.from === user.id)
+      .map((r) => wrap(r.to, r.at))
+      .filter(Boolean)
+  };
+}
+
+export function friendState(a, b) {
+  if (!a || !b) return 'none';
+  if (a.id === b.id) return 'self';
+  if (friendshipBetween(a.id, b.id)) return 'friends';
+  if (db.friendRequests.some((r) => r.from === a.id && r.to === b.id)) return 'sent';
+  if (db.friendRequests.some((r) => r.from === b.id && r.to === a.id)) return 'incoming';
+  return 'none';
+}
+
+export function sendFriendRequest(user, name) {
+  if (!user) throw new Error('Нужен аккаунт');
+  const other = findUser(name);
+  if (!other) throw new Error('Игрок с таким ником не найден');
+  if (other.id === user.id) throw new Error('Себя добавить нельзя');
+  const state = friendState(user, other);
+  if (state === 'friends') throw new Error('Этот игрок уже у тебя в друзьях');
+  if (state === 'sent') throw new Error('Заявка уже отправлена');
+  if (state === 'incoming') throw new Error('У тебя уже есть заявка от этого игрока — прими её');
+  if (db.friendRequests.filter((r) => r.from === user.id).length >= 50) throw new Error('Слишком много отправленных заявок');
+  if (friendList(user).length >= 200) throw new Error('Достигнут лимит друзей (200)');
+  db.friendRequests.push({ from: user.id, to: other.id, at: Date.now() });
+  save();
+  return { name: other.name, avatar: other.avatar };
+}
+
+export function acceptFriendRequest(user, name) {
+  if (!user) throw new Error('Нужен аккаунт');
+  const other = findUser(name);
+  if (!other) throw new Error('Игрок не найден');
+  const idx = db.friendRequests.findIndex((r) => r.from === other.id && r.to === user.id);
+  if (idx === -1) throw new Error('Заявки от этого игрока нет');
+  db.friendRequests.splice(idx, 1);
+  if (!friendshipBetween(user.id, other.id)) {
+    const [a, b] = [user.id, other.id].sort();
+    db.friendships.push({ a, b, at: Date.now() });
+  }
+  save();
+  return { name: other.name };
+}
+
+export function declineFriendRequest(user, name) {
+  if (!user) throw new Error('Нужен аккаунт');
+  const other = findUser(name);
+  if (!other) throw new Error('Игрок не найден');
+  const before = db.friendRequests.length;
+  db.friendRequests = db.friendRequests.filter(
+    (r) => !((r.from === other.id && r.to === user.id) || (r.from === user.id && r.to === other.id))
+  );
+  if (db.friendRequests.length === before) throw new Error('Заявки нет');
+  save();
+  return { ok: true };
+}
+
+export function removeFriend(user, name) {
+  if (!user) throw new Error('Нужен аккаунт');
+  const other = findUser(name);
+  if (!other) throw new Error('Игрок не найден');
+  const before = db.friendships.length;
+  db.friendships = db.friendships.filter(
+    (f) => !((f.a === user.id && f.b === other.id) || (f.a === other.id && f.b === user.id))
+  );
+  if (db.friendships.length === before) throw new Error('Этого игрока нет в друзьях');
+  save();
+  return { ok: true };
 }
 
 export function getUserCount() {

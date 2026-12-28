@@ -92,14 +92,67 @@ export async function handleApi(req, res, url, body, user, token, hub) {
   }
 
   if (req.method === 'GET' && p === '/api/me') {
+    const fr = user ? store.friendRequestsFor(user) : { incoming: [], outgoing: [] };
     return {
       status: 200,
       json: {
         user: user ? store.publicUser(user) : null,
         online: hub.totalOnline(),
-        accounts: store.getUserCount()
+        accounts: store.getUserCount(),
+        friends: user ? store.friendList(user).length : 0,
+        friendRequests: fr.incoming.length
       }
     };
+  }
+
+  // ---------- друзья ----------
+  if (p === '/api/friends' || p.startsWith('/api/friends/')) {
+    if (!user) return { status: 401, json: { error: 'Войди в аккаунт, чтобы добавлять друзей' } };
+    if (limiting(ip, 'friends', 90, 60_000)) {
+      return { status: 429, json: { error: 'Слишком много запросов, подожди минуту' } };
+    }
+    const online = hub.onlineUsers();
+    const decorate = (u) => {
+      const where = online.get(u.id);
+      return {
+        ...u,
+        online: Boolean(where),
+        placeId: where?.placeId || null,
+        placeTitle: where ? PLACE_BY_ID[where.placeId]?.title || null : null
+      };
+    };
+
+    if (req.method === 'GET' && p === '/api/friends') {
+      const reqs = store.friendRequestsFor(user);
+      return {
+        status: 200,
+        json: {
+          friends: store
+            .friendList(user)
+            .map(decorate)
+            .sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, 'ru')),
+          incoming: reqs.incoming.map(decorate),
+          outgoing: reqs.outgoing.map(decorate)
+        }
+      };
+    }
+
+    const action = p.match(/^\/api\/friends\/(request|accept|decline|remove)$/);
+    if (req.method === 'POST' && action) {
+      try {
+        const name = String(body?.name || '').trim();
+        if (!name) return { status: 400, json: { error: 'Укажи ник игрока' } };
+        let result = { ok: true };
+        if (action[1] === 'request') result = store.sendFriendRequest(user, name);
+        if (action[1] === 'accept') result = store.acceptFriendRequest(user, name);
+        if (action[1] === 'decline') result = store.declineFriendRequest(user, name);
+        if (action[1] === 'remove') result = store.removeFriend(user, name);
+        return { status: 200, json: result };
+      } catch (err) {
+        return { status: 400, json: { error: err.message } };
+      }
+    }
+    return { status: 404, json: { error: 'Неизвестный запрос API' } };
   }
 
   if (p === '/api/avatar' && req.method === 'POST') {
@@ -144,7 +197,19 @@ export async function handleApi(req, res, url, body, user, token, hub) {
     const best = Object.entries(u.stats?.best || {})
       .map(([placeId, ms]) => ({ placeId, title: PLACE_BY_ID[placeId]?.title || placeId, ms }))
       .sort((a, b) => a.ms - b.ms);
-    return { status: 200, json: { player: { ...store.publicUser(u), best } } };
+    const where = hub.onlineUsers().get(u.id);
+    return {
+      status: 200,
+      json: {
+        player: {
+          ...store.publicUser(u),
+          best,
+          friends: store.friendList(u).length,
+          friend: store.friendState(user, u),
+          online: where ? { placeId: where.placeId, placeTitle: PLACE_BY_ID[where.placeId]?.title || null } : null
+        }
+      }
+    };
   }
 
   const thumbMatch = p.match(/^\/api\/thumb\/([\w-]+)\.svg$/);

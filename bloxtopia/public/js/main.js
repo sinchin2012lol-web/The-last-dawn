@@ -1,5 +1,6 @@
 import { api } from './api.js';
-import { esc, fmtNum, avatarBadge, toast } from './ui.js';
+import { esc, fmtNum, avatarBadge, icons, toast } from './ui.js';
+import { initFriends, mountFriendsButton, setPending, toggleFriends } from './friends.js';
 import * as home from './pages/home.js';
 import * as discover from './pages/discover.js';
 import * as game from './pages/game.js';
@@ -13,6 +14,7 @@ export const state = {
   places: null,
   totalOnline: 0,
   accounts: 0,
+  friendRequests: 0,
   guest: null
 };
 
@@ -38,6 +40,8 @@ const app = {
     state.user = me.user;
     state.totalOnline = me.online;
     state.accounts = me.accounts;
+    state.friendRequests = me.friendRequests || 0;
+    setPending(state.friendRequests);
     updateTopActions();
     return me;
   },
@@ -146,8 +150,17 @@ function updateTopActions() {
     : `<a class="btn ghost sm" href="#/login">Войти</a><a class="btn dark sm" href="#/signup">Регистрация</a>`;
 
   box.innerHTML = `
+    <button class="icon-btn friends-btn" id="friends-trigger" aria-label="Друзья" title="Друзья">
+      ${icons.users}<span class="ping-badge" id="friends-badge" hidden></span>
+    </button>
     <span class="pill" title="Блоксбаксы"><span class="coin">B</span>${fmtNum(coins)}</span>
     ${right}`;
+
+  document.getElementById('friends-trigger')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleFriends();
+  });
+  mountFriendsButton();
 
   const menuBtn = document.getElementById('user-menu-btn');
   const menu = document.getElementById('user-menu');
@@ -241,6 +254,7 @@ async function boot() {
   loadGuest();
   shell();
   updateTopActions();
+  initFriends(app);
   try {
     const me = await app.refreshMe();
     if (me.user) state.user = me.user;

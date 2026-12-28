@@ -40,5 +40,10 @@ export const api = {
   signup: (name, password) => req('/api/signup', { method: 'POST', body: { name, password } }),
   login: (name, password) => req('/api/login', { method: 'POST', body: { name, password } }),
   logout: () => req('/api/logout', { method: 'POST' }),
-  saveAvatar: (avatar) => req('/api/avatar', { method: 'POST', body: { avatar } })
+  saveAvatar: (avatar) => req('/api/avatar', { method: 'POST', body: { avatar } }),
+  friends: () => req('/api/friends'),
+  friendRequest: (name) => req('/api/friends/request', { method: 'POST', body: { name } }),
+  friendAccept: (name) => req('/api/friends/accept', { method: 'POST', body: { name } }),
+  friendDecline: (name) => req('/api/friends/decline', { method: 'POST', body: { name } }),
+  friendRemove: (name) => req('/api/friends/remove', { method: 'POST', body: { name } })
 };
