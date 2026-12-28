@@ -63,6 +63,8 @@ function requestHost(req) {
 function isAllowedOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true;
+  // iframe с sandbox присылает Origin: null — cookie там всё равно нет
+  if (origin === 'null') return true;
   let parsed;
   try {
     parsed = new URL(origin);

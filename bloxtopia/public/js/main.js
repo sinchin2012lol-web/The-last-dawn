@@ -66,14 +66,18 @@ function loadGuest() {
         face: 'smile'
       }
     };
-    localStorage.setItem('blox_guest', JSON.stringify(g));
+    try {
+      localStorage.setItem('blox_guest', JSON.stringify(g));
+    } catch {}
   }
   state.guest = g;
 }
 
 export function saveGuest(patch) {
   state.guest = { ...state.guest, ...patch };
-  localStorage.setItem('blox_guest', JSON.stringify(state.guest));
+  try {
+    localStorage.setItem('blox_guest', JSON.stringify(state.guest));
+  } catch {}
   updateTopActions();
 }
 
