@@ -433,6 +433,7 @@ func _on_message(text: String, kind: String) -> void:
 
 func _on_objective(text: String) -> void:
 	objective_label.text = text
+	_show_day_banner(text)
 	if mission_panel != null:
 		mission_panel.visible = text != ""
 	if text != "":
@@ -452,6 +453,9 @@ func _pulse_mission() -> void:
 	_mission_tween.set_trans(Tween.TRANS_SINE)
 	_mission_tween.set_ease(Tween.EASE_OUT)
 	_mission_tween.tween_property(mission_panel, "modulate", Color(1, 1, 1, 1), 0.7)
+
+
+func _show_day_banner(text: String) -> void:
 	day_banner.text = text
 	_banner_timer = 4.0
 	day_banner.modulate.a = 1.0
