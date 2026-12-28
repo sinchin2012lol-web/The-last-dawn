@@ -1,0 +1,83 @@
+name: BLOXTOPIA release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Тег релиза (создастся, если его нет)
+        required: true
+        default: bloxtopia-v1.0.0
+      node_version:
+        description: Версия Node.js для сборки .exe
+        required: true
+        default: 22.14.0
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Зависимости
+        working-directory: bloxtopia
+        run: npm ci
+
+      - name: Windows Node.js
+        run: |
+          set -euo pipefail
+          VER="${{ inputs.node_version }}"
+          curl -fsSL -o /tmp/node-win.zip "https://nodejs.org/dist/v${VER}/node-v${VER}-win-x64.zip"
+          mkdir -p /tmp/nodewin
+          unzip -q -o /tmp/node-win.zip -d /tmp/nodewin
+          test -f "/tmp/nodewin/node-v${VER}-win-x64/node.exe"
+
+      - name: Сборка .exe и .zip
+        working-directory: bloxtopia
+        run: |
+          set -euo pipefail
+          VER="${{ inputs.node_version }}"
+          node scripts/build-exe.mjs \
+            --node "/tmp/nodewin/node-v${VER}-win-x64/node.exe" \
+            --gen "$(command -v node)" \
+            --out dist/BLOXTOPIA-1.0.0-win64.exe
+          npm run build:zip
+
+      - name: Заметки и контрольные суммы
+        working-directory: bloxtopia
+        run: |
+          set -euo pipefail
+          {
+            cat ../.github/bloxtopia-release-notes.md
+            echo
+            echo '## Контрольные суммы (SHA-256)'
+            echo
+            echo '```'
+            (cd dist && sha256sum BLOXTOPIA-1.0.0-win64.exe bloxtopia-1.0.0-source.zip)
+            echo '```'
+          } > notes.md
+          cat notes.md
+
+      - name: Публикация релиза
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        working-directory: bloxtopia
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/BLOXTOPIA-1.0.0-win64.exe dist/bloxtopia-1.0.0-source.zip --clobber
+          else
+            gh release create "$TAG" \
+              --target "$GITHUB_SHA" \
+              --title "BLOXTOPIA 1.0.0 — онлайн-обби и платформа" \
+              --notes-file notes.md \
+              dist/BLOXTOPIA-1.0.0-win64.exe dist/bloxtopia-1.0.0-source.zip
+          fi
+          gh release view "$TAG" --json url,assets -q '"\(.url)"'
